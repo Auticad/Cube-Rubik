@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { click, fanfare, setMuted, unlockAudio } from './audio';
-import { SIZES, type Axis } from './engine/cube';
+import { SIZES, isSolved, type Axis } from './engine/cube';
 import { notation } from './engine/moves';
 import { Game } from './game/game';
 import { Cube3D } from './render/cube3d';
 import { Diagram2D } from './render/diagram2d';
 import { load, save, type Saved } from './storage';
 import { Help } from './ui/Help';
+import { Net, Palette, usePaintReport } from './ui/Paint';
+import { SequenceList, StudyStrip } from './ui/Study';
+import { SEQUENCES } from './engine/sequences';
 
 type View = 'cubo' | 'entrambi' | 'cerchi';
 const POSITIONS: Record<number, [string, string]> = { 3: ['4,33', '19'], 4: ['7,40', '45'], 5: ['2,83', '74'] };
@@ -27,7 +30,7 @@ export function App() {
   const [prefs, setPrefs] = useState<Saved>(load);
   const stored = useRef(prefs);
   const persist = useCallback((p: Partial<Saved>) => { stored.current = { ...stored.current, ...p }; save(stored.current); }, []);
-  const [game] = useState(() => new Game(prefs, { onTurn: () => click(), onSolved: () => fanfare(), persist }));
+  const [game] = useState(() => new Game(prefs, { onTurn: () => click(), onSolved: () => fanfare(), onReturn: () => fanfare(), persist }));
   useSyncExternalStore(game.subscribe, game.getVersion);
 
   const setPref = useCallback((p: Partial<Pick<Saved, 'muted' | 'timer'>>) => { persist(p); setPrefs((o) => ({ ...o, ...p })); }, [persist]);
@@ -75,7 +78,7 @@ export function App() {
   useEffect(() => {
     let deep = false;
     const key = (e: KeyboardEvent) => {
-      if (help) return;
+      if (help || (e.target instanceof HTMLInputElement)) return;
       const k = e.key.toLowerCase();
       if (e.ctrlKey || e.metaKey) {
         if (k === 'z') { e.preventDefault(); if (e.shiftKey) game.redo(); else game.undo(); } else if (k === 'y') { e.preventDefault(); game.redo(); }
@@ -84,8 +87,11 @@ export function App() {
       if (e.altKey || e.repeat) return;
       if (e.key.startsWith('Arrow')) { e.preventDefault(); cube.current?.orbit(k === 'arrowleft' ? -0.3 : k === 'arrowright' ? 0.3 : 0, k === 'arrowup' ? -0.25 : k === 'arrowdown' ? 0.25 : 0); return; }
       if (k === '2') { deep = game.n > 3; return; }
-      if (k === ' ' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); game.step(); return; }
       if (k === 'home') { cube.current?.resetView(); return; }
+      if (k === 'escape' && game.mode !== 'gioco') { game.leaveMode(); return; }
+      if (game.mode === 'colora') { if (/^[1-6]$/.test(k)) game.setBrush(Number(k) - 1); else if (k === '0') game.setBrush(-1); return; }
+      if (k === ' ' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); if (game.mode === 'studio') game.runStudy(false); else game.step(); return; }
+      if (game.mode !== 'gioco') return;
       const n = game.n, outer = 'rufldb'.indexOf(k), mid = 'mes'.indexOf(k), inv = e.shiftKey;
       if (outer < 0 && (mid < 0 || n % 2 === 0)) { if (k !== 'shift') deep = false; return; }
       unlockAudio();
@@ -100,8 +106,9 @@ export function App() {
   }, [game, help]);
 
   const act = (f: () => void) => () => { unlockAudio(); f(); };
-  const n = game.n, best = game.best(), idle = !game.busy && !game.turn, path = game.path;
+  const n = game.n, best = game.best(), idle = game.canGrab(), path = game.path, mode = game.mode, report = usePaintReport(game);
   const [mantissa, exponent] = POSITIONS[n];
+  const isDone = report.state !== null && isSolved(3, report.state);
 
   return (
     <div className="app">
@@ -110,7 +117,9 @@ export function App() {
         <div className="seg" role="group" aria-label="Formato del cubo">
           {SIZES.map((s) => <button key={s} aria-pressed={s === n} onClick={act(() => game.setSize(s))}>{s}×{s}</button>)}
         </div>
-        <dl className="meter">
+        {mode === 'colora' && <p className="lead">Tieni il cubo con il centro blu sopra, l'arancione davanti e il bianco a destra. Copia i colori di ogni faccia.</p>}
+        {mode === 'studio' && <p className="lead">L'ordine è quante volte va ripetuta una sequenza perché il cubo torni com'era.</p>}
+        {mode === 'gioco' && <dl className="meter">
           {prefs.timer && (
             <div><dt>Tempo</dt><dd>
               <button className="clock" onClick={act(() => game.toggleClock())} disabled={game.clock === 'ferma'} title={game.clock === 'corre' ? 'Metti in pausa il tempo' : 'Fai ripartire il tempo'} aria-label={game.clock === 'corre' ? 'Metti in pausa il tempo' : 'Tempo'}>
@@ -120,14 +129,16 @@ export function App() {
           )}
           <div><dt>Mosse</dt><dd>{game.moves}</dd></div>
           <div className="best"><dt>Record</dt><dd>{best ? (prefs.timer ? formatTime(best.ms) : `${best.moves} mosse`) : '–'}</dd></div>
-        </dl>
+        </dl>}
       </header>
 
-      <main className={`stage ${view}`}>
+      <main className={`stage ${mode === 'colora' ? 'entrambi painting' : view}${mode === 'studio' ? ' studying' : ''}`}>
         <div className="pane"><canvas ref={cubeCanvas} aria-label={`Cubo ${n} per ${n} in tre dimensioni: trascina una casella per girare uno strato, lo sfondo per girare la vista`} />
           {noWebgl && <p className="notice">Questo browser non mostra la grafica 3D. Puoi giocare con il diagramma a cerchi.</p>}
         </div>
         <div className="pane"><canvas ref={ringCanvas} aria-label="Diagramma a cerchi: ogni cerchio è uno strato, trascinalo per girarlo" /></div>
+        {mode === 'colora' && <div className="pane netpane"><Net game={game} bad={report.bad} onFace={(f) => cube.current?.showFace(f)} /></div>}
+        {mode === 'studio' && <SequenceList game={game} />}
         {game.result && (
           <div className="result" role="status">
             <strong>Risolto</strong>
@@ -138,7 +149,9 @@ export function App() {
       </main>
 
       <section className="strip" aria-live="polite">
-        {game.thinking ? <p>Cerco una strada corta…</p> : path ? (
+        {mode === 'studio' ? <StudyStrip game={game} /> : mode === 'colora' ? (
+          <p className={report.problem ? 'error' : ''}>{report.problem ?? (report.missing ? `${report.missing === 1 ? 'Manca 1 adesivo' : `Mancano ${report.missing} adesivi`}.` : isDone ? 'È già risolto.' : 'I colori sono coerenti: il cubo si può risolvere.')}</p>
+        ) : game.thinking ? <p>Cerco una strada corta…</p> : path ? (
           <div className="path">
             <p><b>{path.length}</b> {path.length === 1 ? 'mossa' : 'mosse'} alla fine{n > 3 && ' · a ritroso'}</p>
             <ol>{path.map((m, i) => <li key={`${path.length - i}`} className={i === 0 ? 'now' : ''}>{notation(n, m)}</li>)}</ol>
@@ -154,14 +167,35 @@ export function App() {
         )}
       </section>
 
-      <footer>
-        <div className="group">
+      {mode === 'colora' ? (
+        <footer className="modebar">
+          <Palette game={game} count={report.count} />
+          <div className="group">
+            <button className="btn" onClick={() => game.clearPaint()} disabled={report.missing === 48}>Svuota</button>
+            <button className="btn" onClick={() => game.leaveMode()}>Esci</button>
+            <button className="btn main" disabled={!report.state || isDone} onClick={act(() => { cube.current?.resetView(); game.usePaint(report.state!); })}>Risolvi</button>
+          </div>
+        </footer>
+      ) : mode === 'studio' ? (
+        <footer className="modebar">
+          <div className="group">
+            <button className="btn" onClick={act(() => game.runStudy(false))} disabled={game.studying}>Una volta</button>
+            {game.studying ? <button className="btn main" onClick={act(() => game.stopStudy())}>Ferma</button>
+              : <button className="btn main" onClick={act(() => game.runStudy(true))}>Fino al ritorno</button>}
+            <button className="btn" onClick={act(() => game.openStudy(game.run!.text))} disabled={!game.studying && !game.run?.reps && !game.run?.step}>Da capo</button>
+            <button className="btn exit" onClick={() => game.leaveMode()}>Esci</button>
+          </div>
+        </footer>
+      ) : <footer>
+        <div className={`group plays${n === 3 ? ' eight' : ''}`}>
           <button className="btn main" onClick={act(() => game.mix())} disabled={game.scrambling}>Mescola</button>
           <button className="btn" onClick={act(() => game.openPath())} disabled={!idle || game.solved || !!path || game.thinking}>Strada</button>
           <button className="btn" onClick={act(() => game.undo())} disabled={!idle || !game.undoStack.length}>Annulla</button>
           <button className="btn" onClick={act(() => game.redo())} disabled={!idle || !game.redoStack.length}>Ripeti</button>
           <button className="btn" onClick={act(() => game.reset())} disabled={game.solved && !game.playing && !game.moves}>Azzera</button>
           {n === 3 && <button className="btn" onClick={act(() => game.photo())} title="La posizione della foto da cui nasce il progetto">Foto</button>}
+          {n === 3 && <button className="btn" onClick={act(() => game.openPaint())} title="Inserisci i colori di un cubo reale">Colora</button>}
+          {n === 3 && <button className="btn" onClick={act(() => game.openStudy(SEQUENCES[0].text))} title="Sequenze classiche e loro ordine">Studio</button>}
         </div>
         <div className="group">
           <div className="seg small" role="group" aria-label="Vista">
@@ -171,7 +205,7 @@ export function App() {
           <button className="btn" aria-pressed={!prefs.muted} onClick={() => { unlockAudio(); setPref({ muted: !prefs.muted }); }}>{prefs.muted ? 'Audio no' : 'Audio sì'}</button>
           <button className="btn" onClick={() => setHelp(true)}>Aiuto</button>
         </div>
-      </footer>
+      </footer>}
       {help && <Help n={n} onClose={() => setHelp(false)} />}
     </div>
   );

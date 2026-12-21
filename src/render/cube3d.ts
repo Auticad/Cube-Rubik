@@ -1,7 +1,7 @@
 /** Vista 3D (Three.js). Disegna lo stato della partita e traduce i trascinamenti in giri di strato. */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { colorAt, faceOf, geometry, type Axis } from '../engine/cube';
+import { faceOf, geometry, type Axis } from '../engine/cube';
 import type { Game } from '../game/game';
 import { ACCENT, COLORS } from './palette';
 
@@ -33,7 +33,8 @@ export class Cube3D {
   private outline!: THREE.Mesh;
   private yaw = HOME.yaw;
   private pitch = HOME.pitch;
-  private back: { yaw: number; pitch: number; t0: number } | null = null;
+  private back: { yaw: number; pitch: number; t0: number; toYaw: number; toPitch: number } | null = null;
+  private empty = new THREE.MeshLambertMaterial({ color: '#dedbd3' });
   private mats = COLORS.map((c) => new THREE.MeshLambertMaterial({ color: c }));
   private body = new THREE.MeshLambertMaterial({ color: '#a9acb5' });
   private bodyOn = new THREE.MeshLambertMaterial({ color: ACCENT, emissive: ACCENT, emissiveIntensity: 0.25 });
@@ -54,7 +55,18 @@ export class Cube3D {
   }
 
   dispose(): void { this.off.forEach((f) => f()); this.renderer.dispose(); }
-  resetView(): void { this.yaw = Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw)); this.back = { yaw: this.yaw, pitch: this.pitch, t0: performance.now() }; this.dirty = true; }
+  resetView(): void { this.look(HOME.yaw, HOME.pitch); }
+  private look(toYaw: number, toPitch: number): void {
+    const turn = Math.atan2(Math.sin(this.yaw - toYaw), Math.cos(this.yaw - toYaw)); // strada piu' corta
+    this.yaw = toYaw + turn; this.back = { yaw: this.yaw, pitch: this.pitch, t0: performance.now(), toYaw, toPitch }; this.dirty = true;
+  }
+  /** Gira la vista se la faccia (U R F D L B) non si vede: U R F dalla vista iniziale, D L B da quella opposta. */
+  showFace(f: number): void {
+    const { axis, sign } = geometry(3).stickers[f * 9], yaw = this.back?.toYaw ?? this.yaw, pitch = this.back?.toPitch ?? this.pitch;
+    const toward = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)][axis] * sign;
+    if (toward > 0.3) return;
+    if (f < 3) this.resetView(); else this.look(HOME.yaw + Math.PI, -HOME.pitch);
+  }
   orbit(dx: number, dy: number): void { this.back = null; this.yaw -= dx; this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch + dy)); this.dirty = true; }
 
   resize(w: number, h: number): void {
@@ -103,7 +115,7 @@ export class Cube3D {
     if (game.n !== this.n) this.build(game.n);
     if (this.back) {
       const t = Math.min(1, (now - this.back.t0) / 350), e = 1 - (1 - t) ** 3;
-      this.yaw = this.back.yaw + (HOME.yaw - this.back.yaw) * e; this.pitch = this.back.pitch + (HOME.pitch - this.back.pitch) * e;
+      this.yaw = this.back.yaw + (this.back.toYaw - this.back.yaw) * e; this.pitch = this.back.pitch + (this.back.toPitch - this.back.pitch) * e;
       if (t >= 1) this.back = null;
     }
     this.dirty = this.back !== null;
@@ -117,7 +129,7 @@ export class Cube3D {
       if (turn && b.cell[turn.axis] === turn.layer) b.mesh.matrix.multiplyMatrices(rot, b.base); else b.mesh.matrix.copy(b.base);
     }
     this.stickers.forEach((s, i) => {
-      s.mesh.material = this.mats[colorAt(n, game.state, i)];
+      s.mesh.material = this.mats[game.colorOf(i)] ?? this.empty;
       if (turn && s.cell[turn.axis] === turn.layer) s.mesh.matrix.multiplyMatrices(rot, s.base); else s.mesh.matrix.copy(s.base);
     });
     const g = geometry(n), hs = !turn && !next ? game.hoverSticker : null;
@@ -160,18 +172,18 @@ export class Cube3D {
   private down = (e: PointerEvent): void => {
     if (this.drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
     this.onGesture(); this.canvas.setPointerCapture(e.pointerId);
-    const hit = this.game.canGrab() ? this.pick(e.clientX, e.clientY) : null;
+    const hit = this.game.canGrab() || this.game.mode === 'colora' ? this.pick(e.clientX, e.clientY) : null;
     this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, hit, mode: hit ? 'wait' : 'orbit', sx: 0, sy: 0, speed: 0, t: e.timeStamp, q: 0 };
   };
   private move = (e: PointerEvent): void => {
     const d = this.drag;
-    if (!d) { if (e.pointerType === 'mouse' && this.game.canGrab()) { const h = this.pick(e.clientX, e.clientY); this.setHover(h ? h.sticker : null); this.canvas.style.cursor = h ? 'grab' : 'move'; } return; }
+    if (!d) { if (e.pointerType === 'mouse' && this.game.canHover()) { const h = this.pick(e.clientX, e.clientY); this.setHover(h ? h.sticker : null); this.canvas.style.cursor = !h || this.game.mode === 'studio' ? 'move' : this.game.mode === 'colora' ? 'pointer' : 'grab'; } return; }
     if (e.pointerId !== d.id) return;
     const dx = e.clientX - d.x, dy = e.clientY - d.y;
     if (d.mode === 'orbit') { this.orbit((e.clientX - d.px) * 0.009, (e.clientY - d.py) * 0.009); d.px = e.clientX; d.py = e.clientY; return; }
     if (d.mode === 'wait') {
       if (Math.hypot(dx, dy) < 7 || !d.hit) return;
-      if (!this.game.canGrab()) { d.mode = 'orbit'; return; }
+      if (!this.game.canGrab()) { d.mode = 'orbit'; d.px = e.clientX; d.py = e.clientY; return; }
       const normal = AX[d.hit.axis].clone().multiplyScalar(d.hit.sign), p0 = this.toScreen(d.hit.point);
       let score = -1, axis: Axis = 0;
       for (const a of [0, 1, 2] as Axis[]) {
@@ -191,6 +203,7 @@ export class Cube3D {
     const d = this.drag;
     if (!d || e.pointerId !== d.id) return;
     this.drag = null; this.canvas.style.cursor = '';
+    if (d.mode === 'wait' && d.hit && e.type === 'pointerup' && this.game.mode === 'colora') this.game.dab(d.hit.sticker, true);
     if (d.mode === 'turn') { this.game.release(e.type === 'pointerup' && e.timeStamp - d.t < 80 ? d.speed : 0); this.game.hover = null; this.game.hoverSticker = null; }
   };
 }

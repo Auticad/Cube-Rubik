@@ -9,8 +9,8 @@ import { applyMove, colorAt, solved, type Axis, type Move, type State } from './
 interface Cubie { cp: number[]; co: number[]; ep: number[]; eo: number[] }
 
 // Caselle: faccia (U R F D L B) * 9 + posizione 0..8
-const CORNERS = [[8, 9, 20], [6, 18, 38], [0, 36, 47], [2, 45, 11], [29, 26, 15], [27, 44, 24], [33, 53, 42], [35, 17, 51]];
-const EDGES = [[5, 10], [7, 19], [3, 37], [1, 46], [32, 16], [28, 25], [30, 43], [34, 52], [23, 12], [21, 41], [50, 39], [48, 14]];
+export const CORNERS = [[8, 9, 20], [6, 18, 38], [0, 36, 47], [2, 45, 11], [29, 26, 15], [27, 44, 24], [33, 53, 42], [35, 17, 51]];
+export const EDGES = [[5, 10], [7, 19], [3, 37], [1, 46], [32, 16], [28, 25], [30, 43], [34, 52], [23, 12], [21, 41], [50, 39], [48, 14]];
 const face = (i: number) => Math.floor(i / 9);
 
 /** Facce U R F D L B in senso orario, come mosse del motore. */

@@ -25,6 +25,10 @@ export function Help({ n, onClose }: { n: number; onClose: () => void }) {
         </ul>
         <h3>Strada</h3>
         <p>Sul 3×3 calcola una soluzione corta, di solito entro 21 mosse. Sul 4×4 e sul 5×5 ripercorre a ritroso le mosse fatte. Se sbagli un passo, la strada si adegua.</p>
+        <h3>Colora</h3>
+        <p>Inserisci i colori di un cubo 3×3 reale e fallo risolvere. Tieni il cubo sempre nello stesso verso: blu sopra, arancione davanti, bianco a destra. Puoi colorare lo sviluppo, anche strisciando, oppure il cubo in 3D. Gli errori vengono segnalati mentre inserisci. I tasti da <kbd>1</kbd> a <kbd>6</kbd> scelgono il colore, <kbd>0</kbd> la gomma.</p>
+        <h3>Studio</h3>
+        <p>Raccoglie le sequenze classiche del 3×3 con il loro ordine: quante ripetizioni servono perché il cubo torni com'era. È il minimo comune multiplo delle durate dei cicli dei pezzi. Puoi provare anche una sequenza tua. La partita in corso resta in sospeso e la ritrovi uscendo.</p>
         <h3>Tempo</h3>
         <p>Parte alla prima mossa dopo aver mescolato e non impone limiti: puoi metterlo in pausa toccandolo o nasconderlo. Le partite concluse con la strada non entrano nei record.</p>
         <button className="btn main" onClick={onClose}>Ho capito</button>

@@ -2,11 +2,16 @@
  * Regista della partita: stato, giro in corso, cronologia, strada verso la soluzione, tempo.
  * Le due viste (cubo 3D e diagramma) leggono da qui lo stesso stato e lo stesso angolo: restano allineate per costruzione.
  */
-import { applyMove, applyMoves, isSolved, solved, type Axis, type Move, type Size, type State } from '../engine/cube';
+import { applyMove, applyMoves, colorAt, isSolved, solved, type Axis, type Move, type Size, type State } from '../engine/cube';
+import { EMPTY, blank, isCenter } from '../engine/paint';
+import { study, type Study } from '../engine/sequences';
 import { PHOTO_SCRAMBLE, invert, invertAll, parseAll, scramble, simplify } from '../engine/moves';
 import type { Best, Saved, Slot } from '../storage';
 
-type Kind = 'user' | 'undo' | 'redo' | 'scramble' | 'path';
+type Kind = 'user' | 'undo' | 'redo' | 'scramble' | 'path' | 'study';
+/** gioco normale, inserimento di un cubo reale, studio delle sequenze */
+export type Mode = 'gioco' | 'colora' | 'studio';
+export interface StudyRun { text: string; info: Study; /** passo dentro la sequenza */ step: number; /** ripetizioni complete */ reps: number; all: boolean }
 /** Giro in corso: `quarters` e' l'angolo attuale in quarti di giro. In trascinamento lo decide il dito, poi l'animazione. */
 export interface Turn { axis: Axis; layer: number; quarters: number }
 interface Anim { from: number; to: number; t0: number; dur: number; kind: Kind }
@@ -14,7 +19,7 @@ export interface LayerRef { axis: Axis; layer: number }
 export type Clock = 'ferma' | 'corre' | 'pausa';
 export interface Result { ms: number; moves: number; assisted: boolean; record: boolean }
 
-export interface GameHooks { onTurn(): void; onSolved(r: Result): void; persist(patch: Partial<Saved>): void }
+export interface GameHooks { onTurn(): void; onSolved(r: Result): void; /** una sequenza di studio ha riportato il cubo com'era */ onReturn(): void; persist(patch: Partial<Saved>): void }
 
 export class Game {
   n: Size;
@@ -23,6 +28,11 @@ export class Game {
   turn: Turn | null = null;
   hover: LayerRef | null = null;
   hoverSticker: number | null = null;
+  mode: Mode = 'gioco';
+  /** colori inseriti a mano (EMPTY = da fare): valgono solo in modalita' colora */
+  paint: number[] = blank();
+  brush = 0;
+  run: StudyRun | null = null;
 
   moves = 0;
   playing = false;
@@ -47,10 +57,13 @@ export class Game {
   private listeners = new Set<() => void>();
   private worker: Worker | null = null;
   private ask = 0;
+  private fast: { t0: number; from: number; dur: number } | null = null;
+  private kept: { undo: Move[]; redo: Move[] } | null = null;
 
   constructor(private saved: Saved, private hooks: GameHooks) {
     this.n = saved.size;
     this.state = solved(this.n);
+    if (saved.paint) this.paint = saved.paint;
     this.restore();
   }
 
@@ -69,6 +82,7 @@ export class Game {
     this.turn = null; this.anim = null; this.queue = []; this.hover = null; this.hoverSticker = null; this.thinking = false; this.ask++;
   }
   store(): void {
+    if (this.mode === 'studio') return; // le prove di studio non toccano la partita salvata
     const slot: Slot = { state: Array.from(this.state), trail: this.trail, moves: this.moves, ms: this.elapsed(), playing: this.playing, assisted: this.assisted };
     this.saved = { ...this.saved, size: this.n, slots: { ...this.saved.slots, [this.n]: slot } };
     this.hooks.persist({ size: this.n, slots: this.saved.slots, best: this.saved.best });
@@ -86,7 +100,7 @@ export class Game {
   get scrambling(): boolean { return this.anim?.kind === 'scramble' || this.queue[0]?.kind === 'scramble'; }
   get solved(): boolean { return isSolved(this.n, this.state); }
 
-  setSize(n: Size): void { if (n === this.n) return; this.finish(); this.pauseClock(); this.store(); this.n = n; this.restore(); this.store(); this.changed(); }
+  setSize(n: Size): void { if (n === this.n) return; this.leaveMode(); this.finish(); this.pauseClock(); this.store(); this.n = n; this.restore(); this.store(); this.changed(); }
 
   private fresh(playing: boolean): void {
     this.finish(); this.restoreEmpty(); this.playing = playing; this.changed();
@@ -106,9 +120,9 @@ export class Game {
   }
 
   /** Mossa da tastiera. */
-  play(m: Move): void { if (this.scrambling || (this.turn && !this.anim)) return; this.auto = false; this.queue.push({ move: m, kind: 'user' }); this.changed(); }
-  undo(): void { const m = this.undoStack[this.undoStack.length - 1]; if (!m || this.busy || this.turn) return; this.auto = false; this.queue.push({ move: invert(m), kind: 'undo' }); this.changed(); }
-  redo(): void { const m = this.redoStack[this.redoStack.length - 1]; if (!m || this.busy || this.turn) return; this.auto = false; this.queue.push({ move: m, kind: 'redo' }); this.changed(); }
+  play(m: Move): void { if (this.mode !== 'gioco' || this.thinking || this.scrambling || (this.turn && !this.anim)) return; this.auto = false; this.queue.push({ move: m, kind: 'user' }); this.changed(); }
+  undo(): void { const m = this.undoStack[this.undoStack.length - 1]; if (!m || !this.canGrab()) return; this.auto = false; this.queue.push({ move: invert(m), kind: 'undo' }); this.changed(); }
+  redo(): void { const m = this.redoStack[this.redoStack.length - 1]; if (!m || !this.canGrab()) return; this.auto = false; this.queue.push({ move: m, kind: 'redo' }); this.changed(); }
 
   // ---- strada verso la soluzione ---------------------------------------------------------------------------------
   openPath(): void {
@@ -117,25 +131,87 @@ export class Game {
     const back = simplify(invertAll(this.trail));
     this.done = 0; this.auto = false;
     if (this.n !== 3) { this.path = back; this.store(); this.changed(); return; }
+    this.search((found) => { this.path = found && found.length < back.length ? simplify(found) : back; });
+  }
+  /** Chiede la soluzione al risolutore; se il processo separato non e' disponibile calcola qui. */
+  private search(use: (found: Move[] | null) => void): void {
     this.thinking = true; this.changed();
-    const id = ++this.ask;
+    const id = ++this.ask, state = Array.from(this.state);
     const finish = (found: Move[] | null) => {
       if (id !== this.ask) return;
-      this.thinking = false; this.path = found && found.length < back.length ? simplify(found) : back; this.store(); this.changed();
+      this.ask++; this.thinking = false; use(found); this.store(); this.changed();
     };
+    const here = () => { this.worker = null; void import('../engine/solver3').then((m) => finish(m.solve3(Uint8Array.from(state)))).catch(() => finish(null)); };
     try {
       this.worker ??= new Worker(new URL('../solver.worker.ts', import.meta.url), { type: 'module' });
       this.worker.onmessage = (e: MessageEvent<{ id: number; path: Move[] | null }>) => { if (e.data.id === this.ask) finish(e.data.path); };
-      this.worker.onerror = () => { this.worker = null; finish(null); };
-      this.worker.postMessage({ id, state: Array.from(this.state) });
-    } catch { finish(null); }
+      this.worker.onerror = here;
+      this.worker.postMessage({ id, state });
+    } catch { here(); }
   }
   closePath(): void { this.path = null; this.done = 0; this.auto = false; this.thinking = false; this.ask++; this.changed(); }
   step(): void { if (this.busy || this.turn || !this.path?.length) return; this.queue.push({ move: this.path[0], kind: 'path' }); this.changed(); }
   toggleAuto(): void { this.auto = !this.auto && !!this.path?.length; if (this.auto) this.step(); this.changed(); }
 
+  // ---- cubo reale inserito a mano ----------------------------------------------------------------------------------
+  colorOf(i: number): number { return this.mode === 'colora' ? this.paint[i] : colorAt(this.n, this.state, i); }
+  openPaint(): void {
+    if (this.n !== 3) this.setSize(3);
+    this.leaveMode(); this.finish(); this.closePath(); this.pauseClock(); this.store(); this.result = null; this.mode = 'colora'; this.changed();
+  }
+  setBrush(c: number): void { this.brush = c; this.changed(); }
+  /** Colora una casella; `toggle` svuota quella che ha gia' il colore scelto. */
+  dab(i: number, toggle = false): void {
+    if (this.mode !== 'colora' || isCenter(i)) return;
+    const c = toggle && this.paint[i] === this.brush ? EMPTY : this.brush;
+    if (this.paint[i] === c) return;
+    this.paint = this.paint.map((v, k) => (k === i ? c : v)); this.hooks.persist({ paint: this.paint }); this.changed();
+  }
+  clearPaint(): void { this.paint = blank(); this.hooks.persist({ paint: null }); this.changed(); }
+  /** Il cubo inserito diventa la partita e la strada si apre subito. */
+  usePaint(state: State): void {
+    this.mode = 'gioco'; this.fresh(true); this.state = state; this.assisted = true;
+    this.search((found) => {
+      if (!found) { this.reset(); return; }
+      this.trail = simplify(invertAll(found)); this.path = simplify(found);
+    });
+  }
+
+  // ---- studio delle sequenze ---------------------------------------------------------------------------------------
+  openStudy(text: string): void {
+    if (this.n !== 3) this.setSize(3);
+    if (this.mode !== 'studio') {
+      this.leaveMode(); this.finish(); this.closePath(); this.pauseClock(); this.store();
+      this.kept = { undo: this.undoStack, redo: this.redoStack }; this.result = null; this.mode = 'studio';
+    }
+    this.finish(); this.state = solved(3); this.run = { text, info: study(text), step: 0, reps: 0, all: false }; this.changed();
+  }
+  /** Esegue la sequenza una volta, oppure finche' il cubo torna com'era. */
+  runStudy(all: boolean): void {
+    const r = this.run;
+    if (!r || this.busy || this.fast) return;
+    if (r.reps >= r.info.order) r.reps = 0;
+    r.all = all;
+    if (all && r.info.moves.length * (r.info.order - r.reps) > 260 && r.step === 0) this.fast = { t0: performance.now(), from: r.reps, dur: Math.min(14000, 5000 + r.info.order * 7) };
+    else this.queueStudy();
+    this.changed();
+  }
+  private queueStudy(): void { const r = this.run!; r.info.moves.slice(r.step).forEach((move) => this.queue.push({ move, kind: 'study' })); }
+  stopStudy(): void { if (this.run) this.run.all = false; this.fast = null; this.queue = []; this.changed(); }
+  get studying(): boolean { return this.mode === 'studio' && (this.busy || this.fast !== null); }
+
+  /** Torna alla partita lasciata in sospeso. */
+  leaveMode(): void {
+    if (this.mode === 'gioco') return;
+    const from = this.mode; this.finish(); this.mode = 'gioco'; this.hover = null; this.hoverSticker = null;
+    if (from === 'studio') { this.run = null; this.restore(); if (this.kept) { this.undoStack = this.kept.undo; this.redoStack = this.kept.redo; } this.kept = null; }
+    this.changed();
+  }
+
   // ---- trascinamento, comune alle due viste -----------------------------------------------------------------------
-  canGrab(): boolean { return !this.busy && !this.turn; }
+  /** Mentre la strada si calcola il cubo resta fermo: una mossa la renderebbe sbagliata. */
+  canGrab(): boolean { return this.mode === 'gioco' && !this.thinking && !this.busy && !this.turn; }
+  canHover(): boolean { return !this.busy && !this.turn; }
   grab(axis: Axis, layer: number): void { this.auto = false; this.turn = { axis, layer, quarters: 0 }; this.hover = { axis, layer }; this.changed(); }
   drag(quarters: number): void { if (this.turn && !this.anim) { this.turn.quarters = quarters; this.dirty = true; } }
   /** Rilascio: scatta al quarto piu' vicino; `speed` (quarti al secondo) fa completare il giro a un colpo rapido. */
@@ -150,12 +226,19 @@ export class Game {
 
   // ---- avanzamento ---------------------------------------------------------------------------------------------
   /** Chiude all'istante cio' che e' in corso (cambio di formato, nuova partita). */
-  private finish(): void { this.turn = null; this.anim = null; this.queue = []; this.auto = false; }
+  private finish(): void { this.turn = null; this.anim = null; this.queue = []; this.auto = false; this.fast = null; }
 
   update(now: number): void {
+    if (this.fast && this.run) {
+      // ordini alti: si applicano intere ripetizioni a ogni fotogramma, senza animare i singoli giri
+      const { t0, from, dur } = this.fast, r = this.run, goal = from + Math.floor((r.info.order - from) * Math.min(1, Math.max(0, (now - t0) / dur)));
+      if (goal > r.reps) { while (r.reps < goal) { this.state = applyMoves(this.n, this.state, r.info.moves); r.reps++; } this.hooks.onTurn(); this.changed(); }
+      if (r.reps >= r.info.order) { this.fast = null; r.all = false; this.hooks.onReturn(); this.changed(); }
+      return;
+    }
     if (!this.anim && !this.turn && this.queue.length) {
       const { move, kind } = this.queue.shift()!;
-      const to = move.turns === 3 ? -1 : move.turns, unit = kind === 'scramble' ? 55 : kind === 'path' ? (this.auto ? 330 : 280) : 170;
+      const to = move.turns === 3 ? -1 : move.turns, unit = kind === 'scramble' ? 55 : kind === 'path' ? (this.auto ? 330 : 280) : kind === 'study' ? this.studyPace() : 170;
       this.turn = { axis: move.axis, layer: move.layer, quarters: 0 };
       this.anim = { from: 0, to, t0: now, dur: unit * (Math.abs(to) === 2 ? 1.5 : 1), kind };
     }
@@ -170,6 +253,7 @@ export class Game {
     this.turn = null; this.anim = null;
     if (!m.turns) { this.changed(); return; }
     this.state = applyMove(this.n, this.state, m);
+    if (kind === 'study') { this.studied(); return; }
     this.trail = simplify([...this.trail, m]);
     if (kind !== 'scramble') {
       this.result = null;
@@ -184,6 +268,17 @@ export class Game {
     else if (this.auto && kind === 'path' && this.path?.length) this.queue.push({ move: this.path[0], kind: 'path' });
     if (kind !== 'scramble') { this.hooks.onTurn(); this.store(); }
     else { if (this.queue.length % 3 === 0) this.hooks.onTurn(); if (!this.queue.length) this.store(); }
+    this.changed();
+  }
+
+  private studyPace(): number { const r = this.run!; return r.all ? Math.max(60, Math.min(260, 14000 / (r.info.moves.length * r.info.order))) : 300; }
+  private studied(): void {
+    const r = this.run!;
+    this.hooks.onTurn(); r.step++;
+    if (r.step >= r.info.moves.length) {
+      r.step = 0; r.reps++;
+      if (r.reps >= r.info.order) { r.all = false; this.hooks.onReturn(); } else if (r.all) this.queueStudy();
+    }
     this.changed();
   }
 

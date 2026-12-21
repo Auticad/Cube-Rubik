@@ -34,13 +34,26 @@ Su Windows basta un doppio clic su `Cube-Rubik.bat`.
 - 3×3: risolutore a due fasi (metodo di Kociemba), eseguito in un worker. Soluzioni corte, non garantite come minime.
 - 4×4 e 5×5: si ripercorrono a ritroso le mosse fatte, semplificate.
 
+## Colora: un cubo reale
+
+Si inseriscono i colori di un cubo 3×3 vero, sullo sviluppo o direttamente sul cubo 3D, e l'app lo risolve. Il cubo va tenuto con il centro blu sopra, l'arancione davanti e il bianco a destra (schema di colori occidentale). Pezzi inesistenti, doppi o posizioni impossibili vengono segnalati.
+
+![Inserimento dei colori](docs/img/colora.png)
+
+## Studio: le sequenze e il loro ordine
+
+Quindici sequenze classiche del 3×3, più un campo per scriverne una propria. Per ognuna l'app mostra i cicli di pezzi e l'ordine, cioè il loro minimo comune multiplo: `R U` torna al punto di partenza dopo 105 ripetizioni.
+
+![Studio delle sequenze](docs/img/studio.png)
+
 ## Struttura
 
 ```
-src/engine/   motore puro: cubo, mosse, geometria del diagramma, risolutore 3×3
+src/engine/   motore puro: cubo, mosse, geometria del diagramma, risolutore 3×3,
+              controllo dei colori inseriti (paint.ts), sequenze e ordini (sequences.ts)
 src/game/     regista della partita: stato e angolo unici per le due viste
 src/render/   vista 3D (Three.js) e diagramma (canvas 2D)
-src/ui/       finestra di aiuto
+src/ui/       pannelli Colora e Studio, finestra di aiuto
 tests/        test del motore; foto.json contiene i 54 colori letti dalla foto di partenza
 e2e/          prove nel browser (Python + Playwright)
 public/       manifest, service worker, icone
@@ -49,7 +62,8 @@ docs/         guida HTML
 
 ## Pubblicazione su GitHub Pages
 
-I flussi sono in `github-workflows/`: vanno copiati in `.github/workflows/` prima del primo push.
+I flussi sono in `.github/workflows/`: ogni push su `main` esegue i test e pubblica.
+A ogni nuova versione va aumentato il numero di `CACHE` in `public/sw.js`, così anche i file usati di rado si riscaricano subito per l'uso offline.
 Il flusso `pages.yml` compila con base `/Cube-Rubik/` (vedi `vite.config.ts`). Se il repository ha un altro nome, va cambiato quel percorso. In Settings → Pages scegliere "GitHub Actions".
 
 ## Licenza

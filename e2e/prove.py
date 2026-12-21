@@ -131,6 +131,53 @@ async def main():
         await ctx.set_offline(False)
         await btn('Tempo sì').click(); check('il tempo si nasconde', await p.locator('.clock').count() == 0)
 
+        # cubo reale: colori della foto inseriti con clic veri sullo sviluppo
+        await btn('3×3').click(); await btn('Mescola').click(); await idle(p); await p.keyboard.press('r'); await p.keyboard.press('u'); await idle(p)
+        before = await p.evaluate(f'() => Array.from({G}.state).join()')
+        FOTO = [int(c) for c in '220201500131111442342322430325435453441045335500551102']
+        await btn('Colora').click(); pal = p.locator('.palette button'); cell = lambda i: p.locator(f'[data-cell="{i}"]')
+        for color in range(6):
+            await pal.nth(color).click()
+            for i, v in enumerate(FOTO):
+                if v == color and i % 9 != 4: await cell(i).click()
+        check('colora: 48 clic danno un cubo coerente', await btn('Risolvi').is_enabled(), await p.locator('.strip').inner_text())
+        await pal.nth(3).click(); await cell(5).click()
+        check('colora: un colore di troppo viene segnalato', 'verde compare 10 volte' in await p.locator('.strip').inner_text() and await btn('Risolvi').is_disabled())
+        await pal.nth(6).click(); await cell(5).click(); await pal.nth(6).click(); await cell(0).click(); await pal.nth(3).click(); await cell(5).click()
+        t = await p.locator('.strip').inner_text(); check('colora: un pezzo inesistente viene evidenziato', await p.locator('.cell.bad').count() >= 2, t)
+        await pal.nth(FOTO[5]).click(); await cell(5).click(); await pal.nth(FOTO[0]).click()
+        q = await p.evaluate('() => { const c = cubeRubik.cube; c.resetView(); return new Promise((ok) => setTimeout(() => { const r = c.canvas.getBoundingClientRect(), s = c.toScreen(c.camera.position.clone().set(-2/3, 1, -2/3)); ok([r.left + s[0], r.top + s[1]]); }, 700)); }')
+        await p.mouse.click(*q); await p.wait_for_timeout(100)
+        check('colora: si puo\' colorare anche toccando il cubo 3D', await btn('Risolvi').is_enabled(), await p.locator('.strip').inner_text())
+        await p.reload(); await p.wait_for_timeout(400); await btn('Colora').click()
+        check('colora: la bozza resta dopo la ricarica', await btn('Risolvi').is_enabled())
+        await btn('Esci').click(); check('colora: uscendo la partita in corso e\' intatta', before == await p.evaluate(f'() => Array.from({G}.state).join()'))
+        await btn('Colora').click(); await btn('Risolvi').click(); await p.wait_for_timeout(100)
+        await p.keyboard.press('f'); await p.wait_for_timeout(100)
+        check('mentre calcola la strada il cubo resta fermo', await p.evaluate(f'() => {G}.thinking && !{G}.busy && {G}.moves === 0'))
+        await idle(p); got = await p.evaluate(f'() => [Array.from({G}.state, (v) => Math.floor(v / 9)), {G}.path.length]')
+        check('colora: la posizione risolta e\' quella inserita', got[0] == FOTO and got[1] == 12, f'{got[1]} mosse')
+        await btn('Fino in fondo').click(); await p.wait_for_function(f'() => {G}.solved', timeout=30000)
+        check('colora: seguendo la strada il cubo si risolve', await p.evaluate(f'() => {G}.result.assisted && !{G}.result.record'))
+        await btn('Colora').click(); await btn('Svuota').click(); await pal.nth(2).click(); boxes = [await cell(i).bounding_box() for i in (18, 19, 20)]
+        await p.mouse.move(boxes[0]['x'] + 9, boxes[0]['y'] + 9); await p.mouse.down(); await p.mouse.move(boxes[2]['x'] + 9, boxes[2]['y'] + 9, steps=12); await p.mouse.up()
+        check('colora: strisciando si colorano piu\' caselle', await p.evaluate(f'() => {G}.paint.slice(18, 21).join()') == '2,2,2')
+        await btn('Esci').click()
+
+        # studio delle sequenze
+        await btn('4×4').click(); await btn('3×3').click(); await btn('Mescola').click(); await idle(p); await p.keyboard.press('r'); await idle(p)
+        before = await p.evaluate(f'() => [Array.from({G}.state).join(), {G}.moves, {G}.undoStack.length]')
+        await btn('Studio').click(); rows = p.locator('.sequences li button'); state = f'() => [{G}.run.reps, {G}.run.info.order, {G}.state.every((v, i) => v === i), {G}.studying]'
+        await btn('Una volta').click(); await p.wait_for_function(f'() => !{G}.studying'); r = await p.evaluate(state); check('studio: una volta sola non riporta al via', r == [1, 6, False, False], r)
+        await btn('Fino al ritorno').click(); await p.wait_for_function(f'() => !{G}.studying', timeout=40000); r = await p.evaluate(state); check('studio: la mossa base torna dopo 6', r == [6, 6, True, False], r)
+        await rows.nth(2).click(); await btn('Fino al ritorno').click(); await p.wait_for_timeout(1200); await btn('Ferma').click(); await p.wait_for_function(f'() => !{G}.studying'); r = await p.evaluate(state); check('studio: si puo\' fermare', 0 < r[0] < 105 and not r[2], r)
+        await btn('Fino al ritorno').click(); await p.wait_for_function(f'() => !{G}.studying', timeout=60000); r = await p.evaluate(state); check('studio: R U torna dopo 105', r == [105, 105, True, False], r)
+        await rows.nth(4).click(); await btn('Fino al ritorno').click(); await p.wait_for_function(f'() => !{G}.studying', timeout=60000); r = await p.evaluate(state); check('studio: ordine 1260', r == [1260, 1260, True, False], r)
+        await p.locator('#tua').fill("RUF’"); await p.keyboard.press('Enter'); r = await p.evaluate(state); check('studio: sequenza scritta a mano', r[1] == 60, r[1])
+        await p.locator('#tua').fill('R x'); await p.keyboard.press('Enter'); check('studio: errore spiegato', '«x»' in await p.locator('.sequences .error').inner_text())
+        await btn('Esci').click(); check('studio: uscendo si ritrova la partita', before == await p.evaluate(f'() => [Array.from({G}.state).join(), {G}.moves, {G}.undoStack.length]'))
+        await btn('Studio').click(); await p.reload(); await p.wait_for_timeout(400); check('studio: anche ricaricando la partita e\' salva', before[0] == await p.evaluate(f'() => Array.from({G}.state).join()'))
+
         # telefono, con tocco vero
         m = await b.new_context(viewport={'width': 390, 'height': 760}, has_touch=True, is_mobile=True, device_scale_factor=3)
         h = await m.new_page(); h.on('pageerror', lambda e: errs.append(str(e)))
@@ -149,6 +196,13 @@ async def main():
             check(f'telefono {n}x{n}: con il dito ogni cerchio gira lo strato giusto', not bad, bad[:4])
         over = await h.evaluate('() => document.documentElement.scrollWidth > innerWidth || document.querySelector(".app").scrollHeight > innerHeight + 1')
         check('telefono: niente esce dallo schermo', not over)
+        await h.get_by_role('button', name='3×3').tap()
+        for mode in ('Colora', 'Studio'):
+            await h.get_by_role('button', name=mode).tap(); await h.wait_for_timeout(400)
+            over = await h.evaluate('() => [document.querySelector(".app").scrollHeight, innerHeight, document.documentElement.scrollWidth, innerWidth, Math.round(document.querySelector(".stage .pane").getBoundingClientRect().height)]')
+            check(f'telefono: {mode} sta nello schermo', over[0] <= over[1] + 1 and over[2] <= over[3] and over[4] > 150, over)
+            if mode == 'Colora': await h.locator('.palette button').nth(1).tap(); await h.locator('[data-cell="27"]').tap(); check('telefono: si colora con il dito', await h.evaluate(f'() => {G}.paint[27]') == 1)
+            await h.get_by_role('button', name='Esci').tap()
         await h.get_by_role('button', name='Mescola').tap(); await idle(h)
         await h.get_by_role('button', name='Strada').tap(); await idle(h); await h.wait_for_timeout(300)
         over = await h.evaluate('() => document.querySelector(".app").scrollHeight > innerHeight + 1 || document.documentElement.scrollWidth > innerWidth')

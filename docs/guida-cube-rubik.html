@@ -32,7 +32,7 @@
 <body>
 <main>
 <h1>Cube-Rubik</h1>
-<p class="sub">Guida del progetto: cubo 3×3, 4×4 e 5×5 con diagramma a cerchi, React + TypeScript + Vite + Three.js, PWA. Versione 1.0 del 21 dicembre 2026.</p>
+<p class="sub">Guida del progetto: cubo 3×3, 4×4 e 5×5 con diagramma a cerchi, React + TypeScript + Vite + Three.js, PWA. Versione 1.1 del 21 dicembre 2026: aggiunte le modalità Colora e Studio.</p>
 
 <h2>1. Sintesi</h2>
 <p>L'app mostra il cubo in 3D e, accanto, il diagramma della foto di partenza. Le due viste leggono lo stesso stato e lo stesso angolo: girando uno strato da una parte si muove anche l'altra, fotogramma per fotogramma. La base tecnica è quella di Invasori e del frontend di Svita il Legno, con in più Three.js per la grafica 3D.</p>
@@ -82,10 +82,10 @@
 <span class="kw">npm</span> run dev        <span class="cm"># sviluppo, porta 5175</span>
 <span class="kw">npm</span> run build      <span class="cm"># build in dist/</span>
 <span class="kw">npm</span> run preview    <span class="cm"># prova della build, porta 4175</span>
-<span class="kw">npm</span> test           <span class="cm"># 33 test</span></code></pre>
+<span class="kw">npm</span> test           <span class="cm"># 42 test</span></code></pre>
 <p>Le porte sono diverse da quelle di Invasori (5174 e 4174): le due app possono restare aperte insieme.</p>
 <h3>Sull'iPhone</h3>
-<p>Serve la pubblicazione su GitHub Pages (sezione 8). Poi: Safari, Condividi, Aggiungi alla schermata Home. Per il 5×5 conviene la vista Cerchi, che dà al diagramma tutto lo schermo.</p>
+<p>Serve la pubblicazione su GitHub Pages (sezione 10). Poi: Safari, Condividi, Aggiungi alla schermata Home. Per il 5×5 conviene la vista Cerchi, che dà al diagramma tutto lo schermo.</p>
 
 <h2>5. Comandi</h2>
 <table>
@@ -111,55 +111,102 @@
 <p>La strada non si perde. A ogni mossa l'app antepone il suo inverso alla strada e semplifica: se la mossa era quella giusta, le due si annullano e la strada si accorcia; se era un'altra, compare come primo passo da correggere.</p>
 <pre><code><span class="va">path</span> = <span class="kw">simplify</span>([<span class="kw">invert</span>(<span class="va">mossa</span>), ...<span class="va">path</span>]);</code></pre>
 
-<h2>7. Struttura del codice</h2>
+<h2>7. Colora: risolvere un cubo reale</h2>
+<figure><img src="img/colora.png" alt="Inserimento dei colori con un errore evidenziato"><figcaption>Un errore appena inserito: il conto del verde è sbagliato e lo spigolo sospetto è cerchiato in rosso.</figcaption></figure>
+<h3>Come si usa</h3>
+<ol>
+<li>Premi Colora. Tieni il cubo reale con il centro <b>blu sopra</b>, <b>arancione davanti</b> e <b>bianco a destra</b>, sempre nello stesso verso.</li>
+<li>Scegli un colore e tocca le caselle dello sviluppo, anche strisciando. Puoi toccare pure il cubo 3D, che gira da solo per mostrarti la faccia su cui lavori.</li>
+<li>Quando i 48 adesivi sono coerenti premi Risolvi: si apre la strada, di solito entro 21 mosse. Ripeti sul cubo vero ogni mossa mostrata.</li>
+</ol>
+<h3>I controlli</h3>
+<table>
+<thead><tr><th>Controllo</th><th>Quando</th><th>Che cosa rivela</th></tr></thead>
+<tbody>
+<tr><td>Nove adesivi per colore</td><td>mentre inserisci</td><td>Un colore ripetuto troppe volte.</td></tr>
+<tr><td>Pezzi esistenti</td><td>mentre inserisci</td><td>Uno spigolo blu e verde, per esempio, non esiste: sono facce opposte. Vale anche per gli angoli con i colori in ordine inverso.</td></tr>
+<tr><td>Pezzi doppi</td><td>mentre inserisci</td><td>Lo stesso pezzo in due posti.</td></tr>
+<tr><td>Rotazione degli angoli, ribaltamento degli spigoli, parità</td><td>a cubo completo</td><td>Una posizione che nessuna mossa può produrre. Se i colori sono giusti, il cubo è stato smontato e rimontato male.</td></tr>
+</tbody>
+</table>
+<p>L'ultimo controllo ha una base precisa: montando i pezzi a caso, solo un cubo su 12 è risolvibile (3 casi per la rotazione degli angoli, 2 per gli spigoli, 2 per la parità).</p>
+<div class="warn"><span class="label">Limiti</span> Vale solo per il 3×3, l'unico con un risolutore vero, e per lo schema di colori occidentale, con bianco opposto al giallo, blu al verde e rosso all'arancione. Sui cubi con uno schema diverso, come quello giapponese, i controlli segnaleranno errori. Risolvi sostituisce la partita 3×3 in corso, come fa Mescola.</div>
+
+<h2>8. Studio: le sequenze e il loro ordine</h2>
+<figure><img src="img/studio.png" alt="Studio della sequenza R U"><figcaption>La sequenza R U a metà strada: 105 ripetizioni per tornare al via.</figcaption></figure>
+<h3>Che cos'è l'ordine</h3>
+<p>Ripetendo una sequenza qualunque, prima o poi il cubo torna com'era. L'ordine è il numero di ripetizioni necessarie. Per calcolarlo si scompone la sequenza in cicli di pezzi: ogni ciclo ha una durata e l'ordine è il minimo comune multiplo delle durate.</p>
+<p>Per <code>R U</code> i cicli sono tre: 5 angoli che tornano a posto, e anche orientati, dopo 15 ripetizioni; 7 spigoli che tornano dopo 7; 1 angolo che ruota sul posto e torna dopo 3. Quindi mcm(15, 7, 3) = 105.</p>
+<table>
+<thead><tr><th>Sequenza</th><th>Mosse</th><th>Ordine</th></tr></thead>
+<tbody>
+<tr><td>Mossa base</td><td><code>R U R' U'</code></td><td>6</td></tr>
+<tr><td>Martello</td><td><code>R' F R F'</code></td><td>6</td></tr>
+<tr><td>Due facce</td><td><code>R U</code></td><td>105</td></tr>
+<tr><td>Due facce opposte in verso</td><td><code>R U'</code></td><td>63</td></tr>
+<tr><td>Ordine massimo</td><td><code>R U2 D' B D'</code></td><td>1260</td></tr>
+<tr><td>Croce dell'ultimo strato</td><td><code>F R U R' U' F'</code></td><td>6</td></tr>
+<tr><td>Sune</td><td><code>R U R' U R U2 R'</code></td><td>6</td></tr>
+<tr><td>Ciclo di tre spigoli</td><td><code>R U' R U R U R U' R' U' R2</code></td><td>3</td></tr>
+<tr><td>Ciclo di tre angoli</td><td><code>R' F R' B2 R F' R' B2 R2</code></td><td>3</td></tr>
+<tr><td>Permutazione T</td><td><code>R U R' U' R' F R2 U' R' U' R U R' F'</code></td><td>2</td></tr>
+<tr><td>Ciclo di centri</td><td><code>M E M' E'</code></td><td>3</td></tr>
+<tr><td>Scacchiera</td><td><code>M2 E2 S2</code></td><td>2</td></tr>
+<tr><td>Sei punti</td><td><code>U D' R L' F B' U D'</code></td><td>3</td></tr>
+<tr><td>Cubo nel cubo</td><td><code>F L F U' R U F2 L2 U' L' B D' B' L2 U</code></td><td>3</td></tr>
+<tr><td>Superflip</td><td><code>U R2 F B R B2 R U2 L B2 R U' D' R2 F R' L B2 U2 F2</code></td><td>2</td></tr>
+</tbody>
+</table>
+<p>Il limite di 1260 vale girando solo le facce. Con gli strati centrali si spostano anche i centri e l'ordine può essere più alto.</p>
+<h3>Come si usa</h3>
+<p>Una volta esegue la sequenza, Fino al ritorno la ripete finché il cubo torna com'era. Quando i giri sarebbero troppi, come per l'ordine 1260, l'app applica intere ripetizioni a ogni fotogramma. Nel campo in alto puoi provare una sequenza tua, fino a 40 mosse. La partita in corso resta in sospeso e la ritrovi uscendo.</p>
+
+<h2>9. Struttura del codice</h2>
 <pre><code>cubo-Rubik/
   src/engine/cube.ts      <span class="cm"># stato, mosse come permutazioni, anelli da 4N adesivi</span>
   src/engine/moves.ts     <span class="cm"># notazione, inversione, semplificazione, mescolata</span>
   src/engine/diagram.ts   <span class="cm"># centri, raggi, incroci, moto dei pallini</span>
   src/engine/solver3.ts   <span class="cm"># risolutore 3×3 a due fasi</span>
+  src/engine/paint.ts     <span class="cm"># controllo dei colori inseriti a mano</span>
+  src/engine/sequences.ts <span class="cm"># sequenze classiche, cicli e ordine</span>
+  src/ui/                 <span class="cm"># pannelli Colora e Studio, aiuto</span>
   src/solver.worker.ts    <span class="cm"># esegue il risolutore a parte</span>
   src/game/game.ts        <span class="cm"># partita: stato e angolo unici per le due viste</span>
   src/render/cube3d.ts    <span class="cm"># vista 3D</span>
   src/render/diagram2d.ts <span class="cm"># vista a cerchi</span>
   src/App.tsx             <span class="cm"># schermata, tastiera, ciclo di disegno</span>
-  tests/                  <span class="cm"># 33 test e i 54 colori letti dalla foto</span>
+  tests/                  <span class="cm"># 42 test e i 54 colori letti dalla foto</span>
   e2e/prove.py            <span class="cm"># prove nel browser</span></code></pre>
 <p>Il motore non conosce il browser. Le mosse nascono da rotazioni geometriche, non da tabelle scritte a mano: per questo lo stesso codice vale per 3, 4 e 5. Il diagramma usa una sola funzione, <code>facePoint()</code>, che trasforma un punto qualunque della superficie del cubo in un punto del piano; con quella si disegnano sia le posizioni ferme sia i giri a metà.</p>
 
-<h2>8. PWA e GitHub Pages</h2>
-<p>Queste azioni sono tue: non ho creato repository né fatto push.</p>
-<ol>
-<li>Crea su GitHub il repository <code>Cube-Rubik</code> (pubblico, vuoto). Con un altro nome va cambiato <code>base</code> in <code>vite.config.ts</code>; maiuscole e minuscole contano.</li>
-<li>Copia i due flussi nella cartella che GitHub si aspetta. <code>.github\workflows</code> esiste già e contiene un <code>ci.yml</code> vuoto, rimasto da una mia prova: va sovrascritto.
-<pre><code><span class="kw">copy</span> github-workflows\*.yml .github\workflows\</code></pre></li>
-<li>Nella cartella del progetto:
-<pre><code><span class="kw">git</span> init <span class="fl">-b</span> main
+<h2>10. PWA e GitHub Pages</h2>
+<p>Il repository è pubblicato. Per aggiornare il sito basta un push: il flusso <code>pages.yml</code> esegue i test e pubblica su <code>https://auticad.github.io/Cube-Rubik/</code>.</p>
+<pre><code><span class="kw">cd</span> C:\dev\cubo-Rubik
 <span class="kw">git</span> add .
-<span class="kw">git</span> commit <span class="fl">-m</span> <span class="st">"Cube-Rubik 1.0"</span>
-<span class="kw">git</span> remote add origin https://github.com/Auticad/Cube-Rubik.git
-<span class="kw">git</span> push <span class="fl">-u</span> origin main</code></pre></li>
-<li>Su GitHub: Settings, Pages, Source: GitHub Actions.</li>
-<li>L'app sarà su <code>https://auticad.github.io/Cube-Rubik/</code>.</li>
-</ol>
+<span class="kw">git</span> commit <span class="fl">-m</span> <span class="st">"Cube-Rubik 1.1: cubo reale e studio delle sequenze"</span>
+<span class="kw">git</span> push</code></pre>
+<p>A ogni versione va aumentato il numero di <code>CACHE</code> in <code>public/sw.js</code>: così l'app installata riscarica subito tutti i file. Per la 1.1 è già <code>cube-rubik-v2</code>.</p>
 <p>Testo per la sezione About: «Cubo 3×3, 4×4 e 5×5 in 3D con diagramma a cerchi interattivo e risolutore. React, TypeScript, Three.js, PWA.» Topics: <code>rubiks-cube</code>, <code>threejs</code>, <code>react</code>, <code>typescript</code>, <code>vite</code>, <code>pwa</code>, <code>group-theory</code>, <code>kociemba</code>.</p>
 <div class="warn"><span class="label">Attenzione</span> Se rimetti <code>dado.png</code> nella cartella, resta fuori dal repository pubblico (è in <code>.gitignore</code>): è una schermata di un video altrui. Le tue app su <code>auticad.github.io</code> condividono la stessa memoria offline: ogni service worker deve cancellare solo le copie con il proprio nome. Invasori e Svita il Legno cancellavano anche quelle altrui; la correzione in <code>sw.js</code> è del 21 dicembre 2026.</div>
 
-<h2>9. Verifiche eseguite</h2>
+<h2>11. Verifiche eseguite</h2>
 <div class="ok">
 <ul>
-<li>33 test superati: ogni mossa è di ordine 4, ogni adesivo sta su due cerchi, stesso ordine su cubo e cerchi, sequenze note (R U ha ordine 105), risolutore su 24 mescolate e sul superflip, posizione della foto.</li>
+<li>42 test superati: ogni mossa è di ordine 4, ogni adesivo sta su due cerchi, stesso ordine su cubo e cerchi, sequenze note (R U ha ordine 105), risolutore su 24 mescolate e sul superflip, posizione della foto.</li>
 <li>In Chrome, su 3×3, 4×4 e 5×5: ogni cerchio trascinato nei due versi con il mouse e con tocco simulato, trascinamenti sul cubo, tastiera, strada completa anche dopo un errore voluto.</li>
+<li>Colora: 200 posizioni ricostruite dai soli colori, 300 scambi casuali di colori giudicati come dal risolutore, inserimento completo della foto con clic veri.</li>
+<li>Studio: l'ordine calcolato dai cicli coincide con quello ottenuto ripetendo davvero, per le 15 sequenze dell'elenco e per 60 casuali.</li>
 <li>Ricarica senza rete: partita ritrovata, risolutore e caratteri disponibili.</li>
 <li>Schermi 1366 × 768, 390 × 760 e 760 × 390, nessun errore in console. Build normale e per Pages completate.</li>
 </ul>
 </div>
 <div class="warn"><span class="label">Non verificato</span> Windows (file .bat), Safari su iPhone reale, suoni all'ascolto, fluidità su una scheda grafica vera (le prove usano grafica emulata), pubblicazione su GitHub Pages.</div>
 
-<h2>10. Possibili passi successivi</h2>
+<h2>12. Possibili passi successivi</h2>
 <ul>
 <li>Risolutore vero per 4×4 e 5×5 con il metodo di riduzione al 3×3.</li>
-<li>Inserimento manuale dei colori di un cubo reale, per farselo risolvere.</li>
-<li>Modalità di studio con le sequenze classiche e il loro ordine.</li>
+<li>Lettura dei colori con la fotocamera, al posto dell'inserimento a mano.</li>
+<li>Sequenze anche per 4×4 e 5×5, con i casi di parità.</li>
 </ul>
 </main>
 </body>

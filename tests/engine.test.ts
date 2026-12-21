@@ -3,6 +3,9 @@ import { applyMove, applyMoves, geometry, isSolved, solved, type Axis, type Move
 import { CENTERS, diagram, movingPoint, offset, radius, ringAngle, ringPosition } from '../src/engine/diagram';
 import { PHOTO_SCRAMBLE, invertAll, notation, parse, parseAll, scramble, simplify } from '../src/engine/moves';
 import { solve3, toCubie } from '../src/engine/solver3';
+import { EMPTY, blank, inspect, isCenter } from '../src/engine/paint';
+import { SEQUENCES, readCustom, study } from '../src/engine/sequences';
+import { NAMES } from '../src/render/palette';
 import foto from './foto.json';
 
 const rng = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
@@ -135,5 +138,72 @@ describe('la foto di partenza', () => {
     expect(cubie).not.toBeNull();
     const s = applyMoves(3, solved(3), parseAll(3, PHOTO_SCRAMBLE));
     expect(Array.from(s, (v) => Math.floor(v / 9))).toEqual(colors); // il pulsante Foto riproduce proprio quella posizione
+  });
+});
+
+describe('cubo reale inserito a mano', () => {
+  const colorsOf = (s: ArrayLike<number>) => Array.from(s, (v) => Math.floor(v / 9));
+  const mixed = (k: number) => applyMoves(3, solved(3), scramble(3, rng(k)));
+
+  it('dai soli colori ricostruisce esattamente la posizione, 200 volte', () => {
+    for (let k = 0; k < 200; k++) { const s = mixed(k), r = inspect(colorsOf(s), NAMES); expect(r.problem).toBeNull(); expect(r.state).toEqual(s); }
+  });
+  it('conta gli adesivi mancanti senza segnalare errori', () => {
+    expect(inspect(blank(), NAMES)).toMatchObject({ missing: 48, problem: null, state: null });
+    const c = colorsOf(mixed(3)); let left = 0;
+    for (let i = 0; i < 54; i += 5) if (!isCenter(i)) { c[i] = EMPTY; left++; }
+    expect(inspect(c, NAMES)).toMatchObject({ missing: left, problem: null, state: null });
+  });
+  it('riconosce ogni tipo di errore', () => {
+    const base = colorsOf(solved(3)), swap = (...p: number[]) => { const c = [...base]; p.forEach((i, k) => { c[p[(k + 1) % p.length]] = base[i]; }); return inspect(c, NAMES); };
+    expect(swap(8, 9, 20).problem).toMatch(/angolo risulta ruotato/);
+    expect(swap(5, 10).problem).toMatch(/spigolo risulta ribaltato/);
+    expect(swap(10, 19).problem).toMatch(/due pezzi risultano scambiati/); // UR e UF scambiati
+    expect(swap(9, 20).problem).toMatch(/ordine inverso/);
+    const tooMany = [...base]; tooMany[0] = 1; expect(inspect(tooMany, NAMES).problem).toMatch(/bianco compare 10 volte/);
+    const ghost = blank(); ghost[5] = 0; ghost[10] = 3; expect(inspect(ghost, NAMES)).toMatchObject({ bad: [5, 10] }); // blu e verde sono opposti
+    const twin = blank(); [twin[5], twin[10], twin[7], twin[19]] = [0, 1, 1, 0]; expect(inspect(twin, NAMES).problem).toMatch(/due volte/);
+  });
+  it('su colori messi a caso non accetta mai un cubo che il risolutore rifiuta', () => {
+    const r = rng(77);
+    for (let k = 0; k < 300; k++) {
+      const c = colorsOf(mixed(k)), a = Math.floor(r() * 54), b = Math.floor(r() * 54);
+      if (isCenter(a) || isCenter(b)) continue;
+      [c[a], c[b]] = [c[b], c[a]];
+      const rep = inspect(c, NAMES);
+      expect(rep.state !== null).toBe(toCubie(c) !== null);
+      expect(rep.state === null).toBe(rep.problem !== null);
+    }
+  });
+});
+
+describe('sequenze classiche', () => {
+  it('l\'ordine calcolato dai cicli coincide con quello ottenuto ripetendo davvero', () => {
+    for (const q of SEQUENCES) expect([q.name, study(q.text).order]).toEqual([q.name, order(3, q.text)]);
+  });
+  it('vale anche per 60 sequenze casuali, strati centrali compresi', () => {
+    const r = rng(5);
+    for (let k = 0; k < 60; k++) {
+      const text = Array.from({ length: 1 + Math.floor(r() * 9) }, () => 'RUFLDBMES'[Math.floor(r() * 9)] + ['', "'", '2'][Math.floor(r() * 3)]).join(' ');
+      expect([text, study(text).order]).toEqual([text, order(3, text)]);
+    }
+    expect(order(3, "R U F'")).toBe(60);
+  });
+  it('ordini noti', () => {
+    const o = (name: string) => study((SEQUENCES.find((q) => q.name === name) as { text: string }).text).order;
+    expect([o('Mossa base'), o('Due facce'), o('Due facce opposte in verso'), o('Ordine massimo'), o('Permutazione T'), o('Superflip')]).toEqual([6, 105, 63, 1260, 2, 2]);
+  });
+  it('le note descrivono cio\' che la sequenza fa', () => {
+    const m = (name: string) => study((SEQUENCES.find((q) => q.name === name) as { text: string }).text).moved;
+    expect(m('Ciclo di tre spigoli')).toEqual({ angolo: 0, spigolo: 3, centro: 0 });
+    expect(m('Ciclo di tre angoli')).toEqual({ angolo: 3, spigolo: 0, centro: 0 });
+    expect(m('Permutazione T')).toEqual({ angolo: 2, spigolo: 2, centro: 0 });
+    expect(m('Superflip')).toEqual({ angolo: 0, spigolo: 12, centro: 0 });
+  });
+  it('legge le sequenze scritte a mano', () => {
+    expect(readCustom("RUR’U’")).toEqual({ text: "R U R' U'" });
+    expect(readCustom("R2' , U")).toEqual({ text: 'R2 U' });
+    expect(readCustom('R x U')).toHaveProperty('error');
+    expect(readCustom('  ')).toHaveProperty('error');
   });
 });

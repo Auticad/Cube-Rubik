@@ -1,5 +1,5 @@
 /** Vista a cerchi (canvas 2D). Stesso stato e stesso angolo della vista 3D; trascinando un cerchio si gira lo strato. */
-import { colorAt, geometry, type Axis } from '../engine/cube';
+import { geometry, type Axis } from '../engine/cube';
 import { diagram, movingPoint, ringAngle, ringPosition, type Pt } from '../engine/diagram';
 import type { Game, LayerRef } from '../game/game';
 import { COLORS } from './palette';
@@ -71,7 +71,7 @@ export class Diagram2D {
     }
     const dot = d.dot * s, draw = (i: number) => {
       const p = turn ? movingPoint(n, i, turn.axis, turn.layer, turn.quarters) : d.points[i];
-      c.beginPath(); c.arc(X(p), Y(p), dot - thin * 0.6, 0, 2 * Math.PI); c.fillStyle = COLORS[colorAt(n, game.state, i)]; c.fill();
+      c.beginPath(); c.arc(X(p), Y(p), dot - thin * 0.6, 0, 2 * Math.PI); c.fillStyle = COLORS[game.colorOf(i)] ?? '#dedbd3'; c.fill();
       c.lineWidth = i === hs ? thin * 2.6 : thin * 1.25; c.strokeStyle = INK; c.stroke();
     };
     const moving = (i: number) => !!turn && g.stickers[i].cell[turn.axis] === turn.layer;
@@ -115,7 +115,7 @@ export class Diagram2D {
   private move = (e: PointerEvent): void => {
     const d = this.drag, n = this.game.n;
     if (!d) {
-      if (e.pointerType === 'mouse' && this.game.canGrab()) { this.fit(); const t = this.find(this.local(e), false); this.setHover(t); this.canvas.style.cursor = t ? 'grab' : ''; }
+      if (e.pointerType === 'mouse' && this.game.canHover()) { this.fit(); const t = this.find(this.local(e), false); this.setHover(t); this.canvas.style.cursor = t && this.game.canGrab() ? 'grab' : ''; }
       return;
     }
     if (e.pointerId !== d.id) return;
