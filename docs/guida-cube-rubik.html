@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cube-Rubik - guida del progetto</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  body { background: #fff; color: #222; font-family: 'IBM Plex Sans', 'Segoe UI', Arial, sans-serif; line-height: 1.6; margin: 0; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  .sub { color: #666; margin: 0 0 24px; }
+  h2 { color: #e6a817; font-size: 21px; margin: 40px 0 10px; padding-bottom: 4px; border-bottom: 2px solid #e6a817; }
+  h3 { font-size: 16px; margin: 24px 0 6px; }
+  code { font-family: 'IBM Plex Mono', Consolas, monospace; font-size: .9em; background: #f0ede8; color: #8b4513; padding: 1px 5px; border-radius: 3px; }
+  pre { font-family: 'IBM Plex Mono', Consolas, monospace; font-size: 13px; background: #fffdf0; border-left: 3px solid #e6a817; padding: 12px 14px; overflow-x: auto; line-height: 1.5; }
+  pre code { background: none; color: inherit; padding: 0; }
+  .kw { color: #b8860b; font-weight: 600; } .st { color: #2e7d32; } .nu { color: #b85c00; } .va { color: #6a1b9a; font-style: italic; } .cm { color: #6a6a6a; font-style: italic; } .fl { color: #1565c0; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; margin: 10px 0; }
+  th, td { border: 1px solid #e4dcc8; padding: 5px 8px; text-align: left; vertical-align: top; }
+  thead th { background: #e6a817; color: #fff; font-weight: 600; }
+  .label { display: inline-block; background: #f5edd8; padding: 1px 8px; border-radius: 3px; font-size: 12px; font-weight: 600; }
+  .warn { background: #fff8e1; border-left: 3px solid #e6a817; padding: 10px 14px; margin: 14px 0; }
+  .ok { background: #e8f5e9; border-left: 3px solid #2e7d32; padding: 10px 14px; margin: 14px 0; }
+  figure { margin: 16px 0; } figure img { max-width: 100%; border: 1px solid #e4dcc8; } figcaption { font-size: 13px; color: #666; }
+  .two { display: flex; gap: 12px; align-items: flex-start; } .two img { min-width: 0; } .two .w { flex: 2.6; } .two .n { flex: 1; }
+  ol li, ul li { margin: 3px 0; }
+  @media print { h2, h3 { break-after: avoid; } pre, table, figure, .warn, .ok { break-inside: avoid; } pre { white-space: pre-wrap; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Cube-Rubik</h1>
+<p class="sub">Guida del progetto: cubo 3×3, 4×4 e 5×5 con diagramma a cerchi, React + TypeScript + Vite + Three.js, PWA. Versione 1.0 del 21 dicembre 2026.</p>
+
+<h2>1. Sintesi</h2>
+<p>L'app mostra il cubo in 3D e, accanto, il diagramma della foto di partenza. Le due viste leggono lo stesso stato e lo stesso angolo: girando uno strato da una parte si muove anche l'altra, fotogramma per fotogramma. La base tecnica è quella di Invasori e del frontend di Svita il Legno, con in più Three.js per la grafica 3D.</p>
+<div class="two">
+  <figure class="w"><img src="img/pc-3x3.png" alt="L'app su PC con uno strato a metà giro"><figcaption>PC: la posizione della foto con lo strato destro a metà giro.</figcaption></figure>
+  <figure class="n"><img src="img/telefono.png" alt="L'app su telefono con la strada aperta"><figcaption>Telefono: la strada verso la soluzione.</figcaption></figure>
+</div>
+
+<h2>2. La matematica del diagramma</h2>
+<h3>Che cosa rappresenta</h3>
+<p>Un cubo N×N×N ha tre assi e N strati per asse. Nel diagramma ogni asse è una famiglia di N cerchi concentrici e i tre centri stanno ai vertici di un triangolo equilatero. Un cerchio è uno strato; un pallino è un adesivo, posto all'incrocio dei due strati che lo possono portare in giro.</p>
+<p>Il conto torna: due cerchi di famiglie diverse si tagliano in 2 punti, le coppie di famiglie sono 3, le coppie di cerchi per ogni coppia di famiglie sono N². Totale 3 · N² · 2 = 6N², cioè il numero degli adesivi.</p>
+<table>
+<thead><tr><th>Cubo</th><th>Adesivi (6N²)</th><th>Cerchi (3N)</th><th>Adesivi per cerchio (4N)</th><th>Posizioni</th></tr></thead>
+<tbody>
+<tr><td>3×3</td><td>54</td><td>9</td><td>12</td><td>4,33 × 10<sup>19</sup></td></tr>
+<tr><td>4×4</td><td>96</td><td>12</td><td>16</td><td>7,40 × 10<sup>45</sup></td></tr>
+<tr><td>5×5</td><td>150</td><td>15</td><td>20</td><td>2,83 × 10<sup>74</sup></td></tr>
+</tbody>
+</table>
+<p>Per il 3×3 il valore esatto è 43.252.003.274.489.856.000 = 8! · 3<sup>7</sup> · 12! · 2<sup>10</sup>. Nel 4×4 e nel 5×5 si contano come uguali le posizioni che differiscono solo per lo scambio di centri dello stesso colore.</p>
+<h3>Facce visibili e facce nascoste</h3>
+<p>Dei due incroci fra una coppia di cerchi, uno cade verso l'interno del disegno e uno verso l'esterno. I tre gruppi interni sono le facce che vedi nella vista iniziale (sopra, sinistra, destra), i tre esterni le facce opposte. Il cerchio più piccolo di ogni famiglia è lo strato più vicino alla faccia visibile.</p>
+<h3>Che cosa fa una mossa</h3>
+<p>Un quarto di giro fa avanzare di N posti i 4N pallini di un cerchio. Se lo strato è esterno, ruota su se stessa anche la faccia corrispondente: sono i pallini che nel disegno girano dentro il cerchio più piccolo o fuori dal più grande.</p>
+<div class="ok"><span class="label">Verifica sulla foto</span> Ho letto dalla foto i 54 pallini e li ho assegnati alle caselle usando solo questa geometria. Risultano nove per colore e formano un cubo legale: con pezzi montati a caso capiterebbe una volta su 12. La posizione si risolve in 12 mosse, ed è quella del pulsante Foto.</div>
+
+<h2>3. Scelte fatte</h2>
+<table>
+<thead><tr><th>Tema</th><th>Scelta</th><th>Motivo</th></tr></thead>
+<tbody>
+<tr><td>Aiuto</td><td>Risolutore vero sul 3×3, strada a ritroso su 4×4 e 5×5</td><td>Risposta alla prima domanda.</td></tr>
+<tr><td>Diagramma</td><td>Comanda anche il cubo</td><td>Risposta alla seconda domanda.</td></tr>
+<tr><td>Aspetto</td><td>Chiaro, come la foto: fondo avorio, nero e giallo</td><td>Risposta alla terza domanda.</td></tr>
+<tr><td>Tempo</td><td>Senza limiti, in pausa con un tocco, nascondibile</td><td>Richiesta aggiunta alla terza domanda. In secondo piano si ferma da solo.</td></tr>
+<tr><td>Record</td><td>Tempo e mosse migliori per formato, solo senza la strada</td><td>Decisione mia: con l'aiuto il confronto non avrebbe senso.</td></tr>
+<tr><td>Posizione iniziale</td><td>Blu sopra, arancione a sinistra, bianco a destra</td><td>Gli stessi centri della foto.</td></tr>
+<tr><td>Licenza</td><td>MIT</td><td>Come gli altri progetti. Il nome Rubik's è un marchio registrato di terzi: il README dichiara che il progetto non ha legami con i titolari.</td></tr>
+</tbody>
+</table>
+
+<h2>4. Avvio</h2>
+<h3>Sul PC</h3>
+<p>Doppio clic su <code>Cube-Rubik.bat</code>. La prima volta installa le dipendenze (serve la rete), poi compila e apre <code>http://localhost:4175</code>. Da terminale:</p>
+<pre><code><span class="kw">cd</span> C:\dev\cubo-Rubik
+<span class="kw">npm</span> install
+<span class="kw">npm</span> run dev        <span class="cm"># sviluppo, porta 5175</span>
+<span class="kw">npm</span> run build      <span class="cm"># build in dist/</span>
+<span class="kw">npm</span> run preview    <span class="cm"># prova della build, porta 4175</span>
+<span class="kw">npm</span> test           <span class="cm"># 33 test</span></code></pre>
+<p>Le porte sono diverse da quelle di Invasori (5174 e 4174): le due app possono restare aperte insieme.</p>
+<h3>Sull'iPhone</h3>
+<p>Serve la pubblicazione su GitHub Pages (sezione 8). Poi: Safari, Condividi, Aggiungi alla schermata Home. Per il 5×5 conviene la vista Cerchi, che dà al diagramma tutto lo schermo.</p>
+
+<h2>5. Comandi</h2>
+<table>
+<thead><tr><th>Azione</th><th>Mouse o dito</th><th>Tastiera</th></tr></thead>
+<tbody>
+<tr><td>Girare una faccia</td><td>trascinare una casella del cubo, un cerchio o un pallino</td><td>U D L R F B; Maiusc per il verso opposto</td></tr>
+<tr><td>Strati interni</td><td>come sopra</td><td>M E S nei cubi dispari; 2 e poi la lettera nel 4×4 e nel 5×5</td></tr>
+<tr><td>Girare la vista</td><td>trascinare lo sfondo accanto al cubo; doppio clic per ripristinare</td><td>frecce; Home</td></tr>
+<tr><td>Annulla, ripeti</td><td>pulsanti</td><td>Ctrl+Z, Ctrl+Y</td></tr>
+<tr><td>Passo della strada</td><td>Avanti, Indietro, Fino in fondo</td><td>Spazio</td></tr>
+</tbody>
+</table>
+<p>Passando il mouse su un adesivo del cubo si evidenziano il suo pallino e i suoi due cerchi. Passando su un cerchio si colora lo strato.</p>
+
+<h2>6. La strada verso la soluzione</h2>
+<figure><img src="img/strada.png" alt="La strada aperta sul 3x3"><figcaption>La mossa da fare è gialla sul cubo, sul cerchio e nell'elenco; le frecce indicano il verso.</figcaption></figure>
+<h3>3×3: metodo a due fasi</h3>
+<p>Il risolutore segue il metodo di Herbert Kociemba. La prima fase porta il cubo in un sottogruppo in cui bastano le mosse U, D, R2, L2, F2, B2; la seconda lo risolve restando lì dentro. La ricerca continua per circa 1,2 secondi e tiene la soluzione più corta trovata. Gira in un worker, quindi l'interfaccia non si blocca.</p>
+<p>Su 30 mescolate di prova le soluzioni sono state fra 18 e 21 mosse. Il massimo teorico necessario è 20 (dimostrato nel 2010, <a href="https://www.cube20.org/">cube20.org</a>): le soluzioni sono quindi corte, non garantite come minime.</p>
+<h3>4×4 e 5×5: a ritroso</h3>
+<p>L'app conserva la sequenza che porta dal cubo risolto alla posizione attuale, semplificata a ogni mossa, e la percorre al contrario. Funziona sempre, ma dopo una mescolata conta circa 40 mosse sul 4×4 e 60 sul 5×5, e crescono con le mosse che aggiungi tu.</p>
+<h3>Se sbagli un passo</h3>
+<p>La strada non si perde. A ogni mossa l'app antepone il suo inverso alla strada e semplifica: se la mossa era quella giusta, le due si annullano e la strada si accorcia; se era un'altra, compare come primo passo da correggere.</p>
+<pre><code><span class="va">path</span> = <span class="kw">simplify</span>([<span class="kw">invert</span>(<span class="va">mossa</span>), ...<span class="va">path</span>]);</code></pre>
+
+<h2>7. Struttura del codice</h2>
+<pre><code>cubo-Rubik/
+  src/engine/cube.ts      <span class="cm"># stato, mosse come permutazioni, anelli da 4N adesivi</span>
+  src/engine/moves.ts     <span class="cm"># notazione, inversione, semplificazione, mescolata</span>
+  src/engine/diagram.ts   <span class="cm"># centri, raggi, incroci, moto dei pallini</span>
+  src/engine/solver3.ts   <span class="cm"># risolutore 3×3 a due fasi</span>
+  src/solver.worker.ts    <span class="cm"># esegue il risolutore a parte</span>
+  src/game/game.ts        <span class="cm"># partita: stato e angolo unici per le due viste</span>
+  src/render/cube3d.ts    <span class="cm"># vista 3D</span>
+  src/render/diagram2d.ts <span class="cm"># vista a cerchi</span>
+  src/App.tsx             <span class="cm"># schermata, tastiera, ciclo di disegno</span>
+  tests/                  <span class="cm"># 33 test e i 54 colori letti dalla foto</span>
+  e2e/prove.py            <span class="cm"># prove nel browser</span></code></pre>
+<p>Il motore non conosce il browser. Le mosse nascono da rotazioni geometriche, non da tabelle scritte a mano: per questo lo stesso codice vale per 3, 4 e 5. Il diagramma usa una sola funzione, <code>facePoint()</code>, che trasforma un punto qualunque della superficie del cubo in un punto del piano; con quella si disegnano sia le posizioni ferme sia i giri a metà.</p>
+
+<h2>8. PWA e GitHub Pages</h2>
+<p>Queste azioni sono tue: non ho creato repository né fatto push.</p>
+<ol>
+<li>Crea su GitHub il repository <code>Cube-Rubik</code> (pubblico, vuoto). Con un altro nome va cambiato <code>base</code> in <code>vite.config.ts</code>; maiuscole e minuscole contano.</li>
+<li>Copia i due flussi nella cartella che GitHub si aspetta. <code>.github\workflows</code> esiste già e contiene un <code>ci.yml</code> vuoto, rimasto da una mia prova: va sovrascritto.
+<pre><code><span class="kw">copy</span> github-workflows\*.yml .github\workflows\</code></pre></li>
+<li>Nella cartella del progetto:
+<pre><code><span class="kw">git</span> init <span class="fl">-b</span> main
+<span class="kw">git</span> add .
+<span class="kw">git</span> commit <span class="fl">-m</span> <span class="st">"Cube-Rubik 1.0"</span>
+<span class="kw">git</span> remote add origin https://github.com/Auticad/Cube-Rubik.git
+<span class="kw">git</span> push <span class="fl">-u</span> origin main</code></pre></li>
+<li>Su GitHub: Settings, Pages, Source: GitHub Actions.</li>
+<li>L'app sarà su <code>https://auticad.github.io/Cube-Rubik/</code>.</li>
+</ol>
+<p>Testo per la sezione About: «Cubo 3×3, 4×4 e 5×5 in 3D con diagramma a cerchi interattivo e risolutore. React, TypeScript, Three.js, PWA.» Topics: <code>rubiks-cube</code>, <code>threejs</code>, <code>react</code>, <code>typescript</code>, <code>vite</code>, <code>pwa</code>, <code>group-theory</code>, <code>kociemba</code>.</p>
+<div class="warn"><span class="label">Attenzione</span> Se rimetti <code>dado.png</code> nella cartella, resta fuori dal repository pubblico (è in <code>.gitignore</code>): è una schermata di un video altrui. Le tue app su <code>auticad.github.io</code> condividono la stessa memoria offline: ogni service worker deve cancellare solo le copie con il proprio nome. Invasori e Svita il Legno cancellavano anche quelle altrui; la correzione in <code>sw.js</code> è del 21 dicembre 2026.</div>
+
+<h2>9. Verifiche eseguite</h2>
+<div class="ok">
+<ul>
+<li>33 test superati: ogni mossa è di ordine 4, ogni adesivo sta su due cerchi, stesso ordine su cubo e cerchi, sequenze note (R U ha ordine 105), risolutore su 24 mescolate e sul superflip, posizione della foto.</li>
+<li>In Chrome, su 3×3, 4×4 e 5×5: ogni cerchio trascinato nei due versi con il mouse e con tocco simulato, trascinamenti sul cubo, tastiera, strada completa anche dopo un errore voluto.</li>
+<li>Ricarica senza rete: partita ritrovata, risolutore e caratteri disponibili.</li>
+<li>Schermi 1366 × 768, 390 × 760 e 760 × 390, nessun errore in console. Build normale e per Pages completate.</li>
+</ul>
+</div>
+<div class="warn"><span class="label">Non verificato</span> Windows (file .bat), Safari su iPhone reale, suoni all'ascolto, fluidità su una scheda grafica vera (le prove usano grafica emulata), pubblicazione su GitHub Pages.</div>
+
+<h2>10. Possibili passi successivi</h2>
+<ul>
+<li>Risolutore vero per 4×4 e 5×5 con il metodo di riduzione al 3×3.</li>
+<li>Inserimento manuale dei colori di un cubo reale, per farselo risolvere.</li>
+<li>Modalità di studio con le sequenze classiche e il loro ordine.</li>
+</ul>
+</main>
+</body>
+</html>
