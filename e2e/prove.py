@@ -181,7 +181,7 @@ async def main():
         # cubi grandi: due strade, inserimento, studio
         for n in (4, 5):
             await btn(f'{n}×{n}').click(); await btn('Mescola').click(); await idle(p); await btn('Strada').click(); await idle(p)
-            r = await p.evaluate(f'() => [{G}.path.length, {G}.other.length, {G}.route]'); text = await p.locator('.path p').inner_text()
+            r = await p.evaluate(f'() => [{G}.path.length, {G}.other.length, {G}.route]'); text = await p.locator('.path .left').inner_text()
             check(f'{n}x{n}: riduzione calcolata, con la strada a ritroso come alternativa', r[2] == 'riduzione' and 'Centri' in text and r[0] < 140, f'{r} {text}')
             if n == 5: await p.screenshot(path='/tmp/due-strade.png')
             await btn('Avanti').click(); await idle(p); await btn('A ritroso').click(); q = await p.evaluate(f'() => [{G}.path.length, {G}.route]')
@@ -201,6 +201,32 @@ async def main():
             await p.locator('#tua').fill("Rw U M" if n == 5 else "Rw U"); await p.keyboard.press('Enter'); r = await p.evaluate(f'() => [{G}.run.text, {G}.run.info.order]'); await btn('Fino al ritorno').click(); await p.wait_for_function(f'() => !{G}.studying', timeout=60000)
             check(f'{n}x{n}: studio, sequenza propria con strati larghi', await p.evaluate(f'() => {G}.solved && {G}.run.reps === {G}.run.info.order'), r)
             await btn('3×3').click(); check('cambiando formato si resta in Studio', await p.evaluate(f'() => {G}.mode === "studio" && {G}.n === 3')); await btn('Esci').click()
+
+        # spiegazione e lezioni
+        for n in (4, 5):
+            await btn(f'{n}×{n}').click(); await btn('Mescola').click(); await idle(p); await p.keyboard.press('r'); await idle(p); await btn('Strada').click(); await idle(p)
+            t = await p.locator('.why').inner_text(); k = await p.evaluate(f'() => {G}.marks().length'); check(f'{n}x{n}: la strada spiega la tappa e cerchia i pezzi', 'passaggio 1 di 3' in t and k > 0, f'{k} cerchi, {t[:60]}')
+            await btn('Avanti').click(); await idle(p); await p.keyboard.press('Shift+D' if await p.evaluate(f'() => {G}.path[0].axis !== 1') else 'l'); await idle(p)
+            check(f'{n}x{n}: una mossa fuori strada viene riconosciuta', 'Correzione' in await p.locator('.why').inner_text()); await btn('Avanti').click(); await idle(p)
+            keep = await p.evaluate(f'() => [Array.from({G}.state).join(), {G}.path.length, {G}.undoStack.length, {G}.moves]')
+            await btn('Apri la lezione').click(); check(f'{n}x{n}: dalla strada si apre la lezione giusta', await p.evaluate(f'() => {G}.lesson.data.id') == 'centri')
+            many = await p.locator('.lessons li').count(); names = []
+            for i in range(many):
+                await p.locator('.lessons li button').nth(i).click(); await p.wait_for_timeout(60); steps = await p.evaluate(f'() => {G}.lesson.moves.length')
+                for j in range(steps):
+                    if j == 1: await btn('Indietro').click(); await idle(p); await btn('Esegui').click(); await idle(p)
+                    await btn('Esegui').click(); await idle(p)
+                names.append(await p.evaluate(f'() => {G}.lesson.ended && {G}.solved'))
+            check(f'{n}x{n}: tutte le {many} lezioni arrivano in fondo, anche tornando indietro', all(names), names)
+            await p.locator('.lessons li button').nth(1).click(); await btn('Prova tu').click(); await p.wait_for_timeout(80)
+            for q in (('2', 'r'), ('u',), ('u',), ('2', 'Shift+R')):
+                for z in q: await p.keyboard.press(z)
+                await idle(p)
+            check(f'{n}x{n}: esercizio riconosciuto come riuscito', await p.evaluate(f'() => {G}.lesson.ended && {G}.lesson.practice') and 'Fatto' in await p.locator('.lesson p').inner_text())
+            await btn('Rivedi').click(); await btn('Prova tu').click(); await p.keyboard.press('f'); await idle(p); check(f'{n}x{n}: una mossa a caso non vale, e si annulla', await p.evaluate(f'() => !{G}.lesson.ended')); await btn('Annulla').click(); await idle(p)
+            check('annullando si torna alla partenza', await p.evaluate(f'() => {G}.undoStack.length === 0'))
+            await btn('Esci').click(); check(f'{n}x{n}: uscendo si ritrovano partita e strada', keep == await p.evaluate(f'() => [Array.from({G}.state).join(), {G}.path.length, {G}.undoStack.length, {G}.moves]'))
+            await p.reload(); await p.wait_for_timeout(400); check('le lezioni completate restano segnate', await p.evaluate(f'() => {G}.learned().length') >= many)
 
         # telefono, con tocco vero
         m = await b.new_context(viewport={'width': 390, 'height': 760}, has_touch=True, is_mobile=True, device_scale_factor=3)
@@ -235,6 +261,11 @@ async def main():
             await h.get_by_role('button', name='Esci').tap()
             await h.get_by_role('button', name='Mescola').tap(); await idle(h); await h.get_by_role('button', name='Strada').tap(); await idle(h); await h.wait_for_timeout(200)
             w = await h.evaluate('() => [document.querySelector(".app").scrollHeight <= innerHeight + 1, Math.round(document.querySelector(".path ol").getBoundingClientRect().width)]'); check(f'telefono {n}x{n}: due strade, elenco delle mosse leggibile', w[0] and w[1] > 300, w); await h.screenshot(path=f'/tmp/telstrada{n}.png')
+            t = await h.locator('.why').inner_text(); d = await h.locator('.stage').bounding_box(); check(f'telefono {n}x{n}: la strada e\' spiegata e il cubo resta grande', 'Centri, passaggio 1' in t and d['height'] > 330, round(d['height']))
+            await h.get_by_role('button', name='Chiudi', exact=True).tap()
+            await h.get_by_role('button', name='Impara').tap(); await h.locator('.lessons li button').nth(1).tap(); await h.wait_for_timeout(200)
+            for k in range(3): await h.get_by_role('button', name='Esegui').tap(); await idle(h)
+            check(f'telefono {n}x{n}: lezione completata', await h.evaluate(f'() => {G}.lesson.ended') and await h.evaluate('() => document.querySelector(".app").scrollHeight <= innerHeight + 1')); await h.get_by_role('button', name='Esci').tap()
         await h.get_by_role('button', name='3×3').tap()
         await h.get_by_role('button', name='Mescola').tap(); await idle(h)
         await h.get_by_role('button', name='Strada').tap(); await idle(h); await h.wait_for_timeout(300)

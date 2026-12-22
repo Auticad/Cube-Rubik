@@ -32,7 +32,7 @@
 <body>
 <main>
 <h1>Cube-Rubik</h1>
-<p class="sub">Guida del progetto: cubo 3×3, 4×4 e 5×5 con diagramma a cerchi, React + TypeScript + Vite + Three.js, PWA. Versione 1.2 del 22 dicembre 2026: risolutore per 4×4 e 5×5, lettura dei colori con la fotocamera, sequenze e parità dei cubi grandi.</p>
+<p class="sub">Guida del progetto: cubo 3×3, 4×4 e 5×5 con diagramma a cerchi, React + TypeScript + Vite + Three.js, PWA. Versione 1.3 del 22 dicembre 2026: spiegazione passo per passo della riduzione e lezioni per impararla.</p>
 
 <h2>1. Sintesi</h2>
 <p>L'app mostra il cubo in 3D e, accanto, il diagramma della foto di partenza. Le due viste leggono lo stesso stato e lo stesso angolo: girando uno strato da una parte si muove anche l'altra, fotogramma per fotogramma. La base tecnica è quella di Invasori e del frontend di Svita il Legno, con in più Three.js per la grafica 3D.</p>
@@ -82,10 +82,10 @@
 <span class="kw">npm</span> run dev        <span class="cm"># sviluppo, porta 5175</span>
 <span class="kw">npm</span> run build      <span class="cm"># build in dist/</span>
 <span class="kw">npm</span> run preview    <span class="cm"># prova della build, porta 4175</span>
-<span class="kw">npm</span> test           <span class="cm"># 62 test</span></code></pre>
+<span class="kw">npm</span> test           <span class="cm"># 82 test</span></code></pre>
 <p>Le porte sono diverse da quelle di Invasori (5174 e 4174): le due app possono restare aperte insieme.</p>
 <h3>Sull'iPhone</h3>
-<p>Serve la pubblicazione su GitHub Pages (sezione 10). Poi: Safari, Condividi, Aggiungi alla schermata Home. Per il 5×5 conviene la vista Cerchi, che dà al diagramma tutto lo schermo.</p>
+<p>Serve la pubblicazione su GitHub Pages (sezione 12). Poi: Safari, Condividi, Aggiungi alla schermata Home. Per il 5×5 conviene la vista Cerchi, che dà al diagramma tutto lo schermo.</p>
 
 <h2>5. Comandi</h2>
 <table>
@@ -106,8 +106,7 @@
 <p>Il risolutore segue il metodo di Herbert Kociemba. La prima fase porta il cubo in un sottogruppo in cui bastano le mosse U, D, R2, L2, F2, B2; la seconda lo risolve restando lì dentro. La ricerca continua per circa 1,2 secondi e tiene la soluzione più corta trovata. Gira in un worker, quindi l'interfaccia non si blocca.</p>
 <p>Su 30 mescolate di prova le soluzioni sono state fra 18 e 21 mosse. Il massimo teorico necessario è 20 (dimostrato nel 2010, <a href="https://www.cube20.org/">cube20.org</a>): le soluzioni sono quindi corte, non garantite come minime.</p>
 <h3>4×4 e 5×5: metodo di riduzione</h3>
-<figure><img src="img/strada-5x5.png" alt="La riduzione sul 5x5"><figcaption>5×5: la tappa in corso è scritta accanto al numero di mosse. Un trattino separa le tappe nell'elenco.</figcaption></figure>
-<p>Un cubo grande si riporta a un 3×3 in tre tappe:</p>
+<p>Un cubo grande si riporta a un 3×3 in tre tappe. La tappa in corso è scritta accanto al numero di mosse, con una spiegazione sotto; un trattino separa le tappe nell'elenco.</p>
 <ol>
 <li><b>Centri.</b> Si raccolgono i colori sulle facce giuste in tre passaggi, ognuno guidato da una tabella che dà la distanza esatta dall'arrivo. La prima tabella conta 735.471 disposizioni, i modi di scegliere 8 posti su 24.</li>
 <li><b>Spigoli.</b> Si uniscono i pezzi dello stesso spigolo con manovre che aprono uno strato interno, lavorano su una faccia e richiudono. I centri tornano sempre a posto.</li>
@@ -235,7 +234,128 @@
 <h3>Come si usa</h3>
 <p>Una volta esegue la sequenza, Fino al ritorno la ripete finché il cubo torna com'era. Quando i giri sarebbero troppi, l'app applica intere ripetizioni a ogni fotogramma. Nel campo in alto puoi provare una sequenza tua, fino a 40 mosse: 2R è il secondo strato da destra, <code>Rw</code> i primi due insieme. La partita in corso resta in sospeso e la ritrovi uscendo.</p>
 
-<h2>9. Struttura del codice</h2>
+<h2>9. Impara: il metodo di riduzione</h2>
+<figure><img src="img/impara.png" alt="La lezione sugli spigoli"><figcaption>Lezione sugli spigoli del 4×4: in grigio i pezzi che non contano, cerchiati quelli da seguire.</figcaption></figure>
+<h3>Due spiegazioni diverse</h3>
+<table>
+<thead><tr><th></th><th>Strada</th><th>Impara</th></tr></thead>
+<tbody>
+<tr><td>Parte da</td><td>il tuo cubo, com'è adesso</td><td>una posizione preparata per l'esempio</td></tr>
+<tr><td>Spiega</td><td>a che punto è la tappa, che cosa sta per succedere e a quali pezzi</td><td>il motivo di ogni passo, prima di eseguirlo</td></tr>
+<tr><td>Mosse</td><td>poche, trovate da una ricerca: difficili da ricordare</td><td>poche manovre, sempre le stesse: fatte per essere ricordate</td></tr>
+<tr><td>Serve a</td><td>vedere le tappe su un caso vero</td><td>imparare a risolverlo da solo</td></tr>
+</tbody>
+</table>
+<h3>Come si usa</h3>
+<ol>
+<li>Scegli 4×4 o 5×5 e premi Impara. Le lezioni sono otto per formato.</li>
+<li>Leggi il passo, poi premi Esegui. Indietro lo annulla.</li>
+<li>Alla fine premi «Prova tu»: il cubo torna alla partenza e la manovra la fai tu. L'esercizio riesce quando i pezzi della lezione sono a posto, anche per una via diversa.</li>
+<li>Prossima apre la lezione seguente. Quelle completate restano segnate. Uscendo ritrovi la partita e la strada che avevi aperto.</li>
+</ol>
+<p>Durante la strada, «Apri la lezione» porta a quella della tappa in corso.</p>
+<figure><img src="img/strada-5x5.png" alt="La strada spiegata sul 5x5"><figcaption>La strada sul 5×5: sotto le mosse c'è la spiegazione, sul cubo e sui cerchi i pezzi da seguire.</figcaption></figure>
+<h2>10. Le lezioni del 4×4</h2>
+<p>Il testo è lo stesso dell'app. Ogni esempio parte dalla posizione che si ottiene eseguendo la manovra al contrario su un cubo risolto.</p>
+<h3>1. L'idea del metodo</h3>
+<p>Il 4×4 si riporta a un 3×3 in tre tappe: prima i centri, poi gli spigoli, infine il cubo si chiude come un 3×3. Il numero 2 davanti alla lettera indica lo strato interno.</p>
+<table>
+<thead><tr><th style="width:26%">Mosse</th><th>Che cosa succede</th></tr></thead>
+<tbody>
+<tr><td><code>R</code></td><td>R gira la faccia destra. Le facce non dividono mai uno spigolo unito e non rompono i centri.</td></tr>
+<tr><td><code>R'</code></td><td>L'apostrofo inverte il verso.</td></tr>
+<tr><td><code>2R</code></td><td>Lo strato interno accanto: porta con sé una colonna di centri e divide gli spigoli che attraversa.</td></tr>
+<tr><td><code>2R'</code></td><td>Per questo gli strati interni si usano sempre a coppie: uno apre, uno chiude.</td></tr>
+</tbody>
+</table>
+<p>Il 4×4 ha 24 centri, 24 pezzi di spigolo e 8 angoli. Gli angoli sono gli stessi del 3×3.</p>
+<h3>2. Centri: le barrette</h3>
+<p>I centri si costruiscono a barrette di 2, una colonna alla volta. Qui manca l'ultimo scambio: una barretta arancione è sopra e una blu è davanti.</p>
+<table>
+<thead><tr><th style="width:26%">Mosse</th><th>Che cosa succede</th></tr></thead>
+<tbody>
+<tr><td><code>2R</code></td><td>Lo strato interno porta sopra la barretta blu che era davanti. Quella blu che era già sopra passa dietro, solo per un attimo.</td></tr>
+<tr><td><code>U2</code></td><td>Mezzo giro della faccia sopra: la colonna blu si mette al riparo a sinistra e al suo posto arriva la barretta arancione.</td></tr>
+<tr><td><code>2R'</code></td><td>Lo strato torna indietro: la barretta arancione scende davanti e completa la faccia, quella blu parcheggiata dietro torna sopra.</td></tr>
+</tbody>
+</table>
+<p>La regola è sempre questa: porta su, metti al riparo, riporta giù. Conviene fare prima due facce opposte, poi le altre quattro. Il 4×4 non ha un centro fisso che indichi il colore: ricorda che il blu sta di fronte al verde, il bianco al giallo, il rosso all'arancione, e controlla l'ordine su un angolo.</p>
+<h3>3. Centri: gli ultimi rimasti</h3>
+<p>Quando resta fuori posto un centro solo, le barrette non bastano: serve una manovra che ne sposti solo tre. Si chiama commutatore: fai A, fai B, annulla A, annulla B.</p>
+<table>
+<thead><tr><th style="width:26%">Mosse</th><th>Che cosa succede</th></tr></thead>
+<tbody>
+<tr><td><code>2R 2D 2R'</code></td><td>A: sulla faccia sopra cambia una sola casella, sempre la stessa. Le facce laterali si scombinano, ma non importa.</td></tr>
+<tr><td><code>U</code></td><td>B: girando la faccia sopra, il centro sbagliato arriva proprio in quella casella.</td></tr>
+<tr><td><code>2R 2D' 2R'</code></td><td>A al contrario: il centro sbagliato esce, quello giusto entra e le facce laterali tornano a posto.</td></tr>
+<tr><td><code>U'</code></td><td>B al contrario: la faccia sopra torna nella posizione di partenza.</td></tr>
+</tbody>
+</table>
+<p>Un commutatore rompe molte cose e le ripara tutte, tranne tre pezzi. È lo stesso principio che trovi in Studio.</p>
+<h3>4. Spigoli: apri, scambia, chiudi</h3>
+<p>Ogni spigolo è fatto di due pezzi da unire. Qui tre spigoli sono divisi: una sola manovra li sistema tutti.</p>
+<table>
+<thead><tr><th style="width:26%">Mosse</th><th>Che cosa succede</th></tr></thead>
+<tbody>
+<tr><td><code>2U'</code></td><td>Apri: lo strato interno scorre finché davanti a destra si completa lo spigolo arancione-blu. I centri laterali si rompono, è previsto.</td></tr>
+<tr><td><code>R U R'</code></td><td>Scambia: lo spigolo appena unito sale al sicuro nella faccia sopra. Al suo posto scende uno spigolo ancora diviso.</td></tr>
+<tr><td><code>2U</code></td><td>Chiudi: lo strato torna indietro, i centri si ricompongono e si uniscono anche gli altri due spigoli.</td></tr>
+</tbody>
+</table>
+<p>Se scambi con uno spigolo già unito lo rompi: al posto di quello che metti in salvo deve scendere sempre uno diviso. Con questa manovra, girando il cubo, arrivi fino agli ultimi due.</p>
+<h3>5. Gli ultimi due spigoli</h3>
+<p>Restano divisi solo due spigoli, uno davanti a destra e uno davanti a sinistra. Non ce n'è un terzo da far scendere: invece di scambiare, si ribalta.</p>
+<table>
+<thead><tr><th style="width:26%">Mosse</th><th>Che cosa succede</th></tr></thead>
+<tbody>
+<tr><td><code>2U'</code></td><td>Apri come prima. Davanti a destra i due spigoli incompleti si mescolano.</td></tr>
+<tr><td><code>R U R' F R' F' R</code></td><td>Questa sequenza ribalta sul posto lo spigolo davanti a destra. Gli altri spigoli del piano centrale non si muovono.</td></tr>
+<tr><td><code>2U</code></td><td>Chiudi: grazie al ribaltamento i pezzi si ricompongono nei due spigoli giusti e i centri tornano a posto.</td></tr>
+</tbody>
+</table>
+<p>Con dodici spigoli uniti il 4×4 è diventato un 3×3.</p>
+<h3>6. Prima parità</h3>
+<p>Stai chiudendo il cubo come un 3×3 e un solo spigolo risulta ribaltato. Sul 3×3 è impossibile, qui capita in media una volta su due.</p>
+<table>
+<thead><tr><th style="width:26%">Mosse</th><th>Che cosa succede</th></tr></thead>
+<tbody>
+<tr><td><code>2R2 B2 U2</code></td><td>Preparazione. Da qui la sequenza va imparata a memoria: le singole mosse non hanno un significato evidente.</td></tr>
+<tr><td><code>2L U2 2R' U2</code></td><td>Prima metà. Conta i quarti di giro degli strati interni: qui sono due.</td></tr>
+<tr><td><code>2R U2 F2 2R F2</code></td><td>Seconda metà: altri due quarti.</td></tr>
+<tr><td><code>2L' B2 2R2</code></td><td>Chiusura, con il quinto quarto di giro. Lo spigolo si è raddrizzato e tutto il resto è rimasto com'era.</td></tr>
+</tbody>
+</table>
+<p>Perché succede: un quarto di giro di uno strato interno scambia i pezzi di spigolo un numero dispari di volte, un mezzo giro o una faccia un numero pari. Se sei arrivato qui con il conto sbagliato, serve un numero dispari di quarti interni: cinque, in questa sequenza.</p>
+<h3>7. Seconda parità</h3>
+<p>Alla fine del 3×3 restano scambiati solo due spigoli completi. È l'altra posizione impossibile sul 3×3, e anche questa capita in media una volta su due.</p>
+<table>
+<thead><tr><th style="width:26%">Mosse</th><th>Che cosa succede</th></tr></thead>
+<tbody>
+<tr><td><code>2R2 U2 2R2</code></td><td>Mezzi giri soltanto: lo strato interno esce, la faccia gira, lo strato rientra.</td></tr>
+<tr><td><code>U2 2U2</code></td><td>I due strati superiori girano insieme, come se fossero uno solo.</td></tr>
+<tr><td><code>2R2 2U2</code></td><td>Gli strati interni si chiudono: i due spigoli si sono scambiati, i centri sono tornati uguali.</td></tr>
+</tbody>
+</table>
+<p>Il 5×5 non ha questa parità: i suoi centri fissi e i pezzi centrali degli spigoli seguono le regole del 3×3.</p>
+<h3>8. Finale: come un 3×3</h3>
+<p>Con centri e spigoli completi si girano solo le facce, e il cubo obbedisce alle regole del 3×3. Puoi usare il metodo che già conosci.</p>
+<table>
+<thead><tr><th style="width:26%">Mosse</th><th>Che cosa succede</th></tr></thead>
+<tbody>
+<tr><td><code>R U R' U'</code></td><td>Una sequenza classica del 3×3. Guarda gli spigoli: si muovono interi, senza dividersi.</td></tr>
+<tr><td><code>R' F R F'</code></td><td>Un'altra sequenza classica: insieme alla precedente sistema gli ultimi pezzi. Anche i centri restano compatti.</td></tr>
+</tbody>
+</table>
+<p>Se compare una posizione impossibile sul 3×3, è una parità: sono due e hanno ognuna la sua lezione.</p>
+<h3>Che cosa cambia sul 5×5</h3>
+<ul>
+<li>Le barrette hanno tre centri e il centro fisso indica sempre il colore della faccia.</li>
+<li>Gli spigoli hanno tre pezzi: quello centrale comanda, i due laterali si accostano con la stessa manovra.</li>
+<li>C'è una lezione in più, per l'ultimo centro a croce: <code>2R E 2R' U 2R E' 2R' U'</code>.</li>
+<li>La parità è una sola.</li>
+</ul>
+
+<h2>11. Struttura del codice</h2>
 <pre><code>cubo-Rubik/
   src/engine/cube.ts      <span class="cm"># stato, mosse come permutazioni, anelli da 4N adesivi</span>
   src/engine/moves.ts     <span class="cm"># notazione, inversione, semplificazione, mescolata</span>
@@ -243,35 +363,39 @@
   src/engine/solver3.ts   <span class="cm"># risolutore 3×3 a due fasi</span>
   src/engine/paint.ts     <span class="cm"># controllo dei colori inseriti a mano</span>
   src/engine/sequences.ts <span class="cm"># sequenze classiche, cicli e ordine</span>
-  src/ui/                 <span class="cm"># Colora, fotocamera, Studio, aiuto</span>
+  src/ui/                 <span class="cm"># Colora, fotocamera, Studio, Impara, aiuto</span>
   src/engine/reduce.ts    <span class="cm"># risolutore 4×4 e 5×5 per riduzione</span>
+  src/engine/coach.ts     <span class="cm"># spiegazione della strada, ricavata dalla posizione</span>
+  src/engine/lessons.ts   <span class="cm"># lezioni sulla riduzione</span>
   src/engine/vision.ts    <span class="cm"># dai fotogrammi ai colori</span>
   src/solver.worker.ts    <span class="cm"># esegue i risolutori a parte</span>
   src/game/game.ts        <span class="cm"># partita: stato e angolo unici per le due viste</span>
   src/render/cube3d.ts    <span class="cm"># vista 3D</span>
   src/render/diagram2d.ts <span class="cm"># vista a cerchi</span>
   src/App.tsx             <span class="cm"># schermata, tastiera, ciclo di disegno</span>
-  tests/                  <span class="cm"># 62 test e i 54 colori letti dalla foto</span>
+  tests/                  <span class="cm"># 82 test e i 54 colori letti dalla foto</span>
   e2e/                    <span class="cm"># prove nel browser, fotocamera compresa</span></code></pre>
 <p>Il motore non conosce il browser. Le mosse nascono da rotazioni geometriche, non da tabelle scritte a mano: per questo lo stesso codice vale per 3, 4 e 5. Il diagramma usa una sola funzione, <code>facePoint()</code>, che trasforma un punto qualunque della superficie del cubo in un punto del piano; con quella si disegnano sia le posizioni ferme sia i giri a metà.</p>
 
-<h2>10. PWA e GitHub Pages</h2>
+<h2>12. PWA e GitHub Pages</h2>
 <p>Il repository è pubblicato. Per aggiornare il sito basta un push: il flusso <code>pages.yml</code> esegue i test e pubblica su <code>https://auticad.github.io/Cube-Rubik/</code>.</p>
 <pre><code><span class="kw">cd</span> C:\dev\cubo-Rubik
 <span class="kw">git</span> add .
-<span class="kw">git</span> commit <span class="fl">-m</span> <span class="st">"Cube-Rubik 1.2: risolutore 4x4 e 5x5, fotocamera, parità"</span>
+<span class="kw">git</span> commit <span class="fl">-m</span> <span class="st">"Cube-Rubik 1.3: lezioni sul metodo di riduzione"</span>
 <span class="kw">git</span> push</code></pre>
-<p>A ogni versione va aumentato il numero di <code>CACHE</code> in <code>public/sw.js</code>: così l'app installata riscarica subito tutti i file. Per la 1.2 è già <code>cube-rubik-v3</code>.</p>
+<p>A ogni versione va aumentato il numero di <code>CACHE</code> in <code>public/sw.js</code>: così l'app installata riscarica subito tutti i file. Per la 1.3 è già <code>cube-rubik-v4</code>.</p>
 <p>Testo per la sezione About: «Cubo 3×3, 4×4 e 5×5 in 3D con diagramma a cerchi interattivo, risolutore per ogni formato e lettura dei colori con la fotocamera. React, TypeScript, Three.js, PWA.» Topics: <code>rubiks-cube</code>, <code>threejs</code>, <code>react</code>, <code>typescript</code>, <code>vite</code>, <code>pwa</code>, <code>group-theory</code>, <code>kociemba</code>.</p>
 <div class="warn"><span class="label">Attenzione</span> Se rimetti <code>dado.png</code> nella cartella, resta fuori dal repository pubblico (è in <code>.gitignore</code>): è una schermata di un video altrui. Le tue app su <code>auticad.github.io</code> condividono la stessa memoria offline: ogni service worker deve cancellare solo le copie con il proprio nome. Invasori e Svita il Legno cancellavano anche quelle altrui; la correzione in <code>sw.js</code> è del 21 dicembre 2026.</div>
 
-<h2>11. Verifiche eseguite</h2>
+<h2>13. Verifiche eseguite</h2>
 <div class="ok">
 <ul>
-<li>62 test superati: ogni mossa è di ordine 4, ogni adesivo sta su due cerchi, stesso ordine su cubo e cerchi, sequenze note (R U ha ordine 105), risolutore su 24 mescolate e sul superflip, posizione della foto.</li>
+<li>82 test superati: ogni mossa è di ordine 4, ogni adesivo sta su due cerchi, stesso ordine su cubo e cerchi, sequenze note (R U ha ordine 105), risolutore su 24 mescolate e sul superflip, posizione della foto.</li>
 <li>In Chrome, su 3×3, 4×4 e 5×5: ogni cerchio trascinato nei due versi con il mouse e con tocco simulato, trascinamenti sul cubo, tastiera, strada completa anche dopo un errore voluto.</li>
 <li>Riduzione: 370 mescolate su 370 risolte (250 sul 4×4, 120 sul 5×5), più le posizioni di parità.</li>
 <li>Colora: 180 posizioni ricostruite dai soli colori nei tre formati, centinaia di scambi casuali giudicati correttamente, inserimento completo con clic veri.</li>
+<li>Spiegazioni: su 12 cubi mescolati, a ogni passo della strada, le promesse («fra N mosse si uniscono...») sono state confrontate con ciò che accade davvero.</li>
+<li>Lezioni: per ogni manovra un test controlla che il testo descriva l'effetto reale, passo per passo. Tutte e 16 provate nel browser, esercizi compresi.</li>
 <li>Fotocamera: 720 cubi simulati con quattro luci e quattro serie di tinte, letti senza errori; prova completa nel browser con un video finto, su PC e telefono, dai fotogrammi alla soluzione.</li>
 <li>Studio: l'ordine calcolato dai cicli coincide con quello ottenuto ripetendo davvero, per le 37 sequenze dell'elenco e per molte altre generate a caso.</li>
 <li>Ricarica senza rete: partita ritrovata, risolutore e caratteri disponibili.</li>
@@ -280,10 +404,9 @@
 </div>
 <div class="warn"><span class="label">Non verificato</span> Windows (file .bat), Safari su iPhone reale, la fotocamera con un cubo vero, suoni all'ascolto, fluidità su una scheda grafica vera (le prove usano grafica emulata), pubblicazione su GitHub Pages.</div>
 
-<h2>12. Possibili passi successivi</h2>
+<h2>14. Possibili passi successivi</h2>
 <ul>
 <li>Taratura della lettura dei colori su fotografie di cubi veri, se qualche tinta viene confusa.</li>
-<li>Spiegazione passo per passo di ogni tappa della riduzione, per imparare il metodo.</li>
 <li>Cubi 6×6 e 7×7: il metodo è lo stesso, ma tabelle e disegno vanno estesi.</li>
 </ul>
 </main>

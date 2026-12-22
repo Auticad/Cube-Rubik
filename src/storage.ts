@@ -4,10 +4,10 @@ import { SIZES, geometry, isValidState, type Axis, type Move, type Size } from '
 
 export interface Slot { state: number[]; trail: Move[]; moves: number; ms: number; playing: boolean; assisted: boolean }
 export interface Best { ms: number; moves: number }
-export interface Saved { size: Size; muted: boolean; timer: boolean; slots: Partial<Record<Size, Slot>>; best: Partial<Record<Size, Best>>; /** bozze dei cubi reali inseriti */ paints: Partial<Record<Size, number[]>> }
+export interface Saved { size: Size; muted: boolean; timer: boolean; slots: Partial<Record<Size, Slot>>; best: Partial<Record<Size, Best>>; /** lezioni completate, come «4:centri» */ learned: string[]; /** bozze dei cubi reali inseriti */ paints: Partial<Record<Size, number[]>> }
 
 const KEY = 'cube-rubik-v1';
-const defaults = (): Saved => ({ size: 3, muted: false, timer: true, slots: {}, best: {}, paints: {} });
+const defaults = (): Saved => ({ size: 3, muted: false, timer: true, slots: {}, best: {}, learned: [], paints: {} });
 const validPaint = (n: Size, p: unknown): p is number[] => Array.isArray(p) && p.length === 6 * n * n && p.every((c, i) => Number.isInteger(c) && c >= -1 && c < 6 && (!isCenter(n, i) || c === Math.floor(i / (n * n))));
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 
@@ -24,7 +24,7 @@ export function load(): Saved {
     const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Saved> | null;
     if (!v) return d;
     if (SIZES.includes(v.size as Size)) d.size = v.size as Size;
-    d.muted = v.muted === true; d.timer = v.timer !== false;
+    d.muted = v.muted === true; d.timer = v.timer !== false; if (Array.isArray(v.learned)) d.learned = v.learned.filter((x) => typeof x === 'string' && /^[45]:[a-z0-9]+$/.test(x));
 const old = (v as { paint?: number[] }).paint; // la versione 1.1 salvava solo il 3x3
     for (const n of SIZES) { const p = v.paints?.[n] ?? (n === 3 ? old : undefined); if (validPaint(n, p)) d.paints[n] = p; }
     for (const n of SIZES) {

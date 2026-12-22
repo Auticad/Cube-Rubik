@@ -31,6 +31,9 @@ export class Cube3D {
   private stickers: Piece[] = [];
   private chevrons: THREE.Mesh[] = [];
   private outline!: THREE.Mesh;
+  private rings: THREE.Mesh[] = [];
+  private ringShapes: THREE.ShapeGeometry[] = [];
+  private light = new THREE.MeshBasicMaterial({ color: '#ffffff' });
   private yaw = HOME.yaw;
   private pitch = HOME.pitch;
   private back: { yaw: number; pitch: number; t0: number; toYaw: number; toPitch: number } | null = null;
@@ -93,6 +96,7 @@ export class Cube3D {
     const ring = new THREE.ShapeGeometry(roundedSquare(cell * 0.86, cell * 0.17, cell * 0.7), 6);
     this.outline = new THREE.Mesh(ring, this.dark); this.outline.matrixAutoUpdate = false; this.outline.visible = false; this.group.add(this.outline);
     // triangolo centrato sul proprio baricentro: ingrandito, fa da bordo bianco uniforme
+    this.rings = []; this.ringShapes = [[0.84, 0.62], [0.8, 0.66]].map(([o, i]) => new THREE.ShapeGeometry(roundedSquare(cell * o, cell * 0.16, cell * i), 6));
     const a = cell * 0.2, tri = new THREE.Shape();
     tri.moveTo(0, a); tri.lineTo(-a * 0.87, -a * 0.5); tri.lineTo(a * 0.87, -a * 0.5); tri.closePath();
     const arrow = new THREE.ShapeGeometry(tri), paint = new THREE.MeshBasicMaterial({ color: '#15161a' });
@@ -119,7 +123,7 @@ export class Cube3D {
       if (t >= 1) this.back = null;
     }
     this.dirty = this.back !== null;
-    const n = this.n, turn = game.turn, next = !turn && !game.busy && game.path?.length ? game.path[0] : null;
+    const n = this.n, turn = game.turn, next = game.nextMove;
     const lit = turn ?? next ?? game.hover;
     const rot = new THREE.Matrix4();
     if (turn) rot.makeRotationAxis(AX[turn.axis], turn.quarters * Math.PI / 2);
@@ -135,12 +139,21 @@ export class Cube3D {
     const g = geometry(n), hs = !turn && !next ? game.hoverSticker : null;
     this.outline.visible = hs !== null;
     if (hs !== null) { const s = g.stickers[hs]; this.outline.matrix.copy(this.place(s.cell, s.axis, s.sign, 0.006)); }
+    // pezzi da seguire: anello scuro bordato di bianco, che si muove con lo strato
+    const marks = game.marks();
+    while (this.rings.length < marks.length * 2) { const k = this.rings.length % 2, m = new THREE.Mesh(this.ringShapes[k], k ? this.dark : this.light); m.matrixAutoUpdate = false; this.group.add(m); this.rings.push(m); }
+    this.rings.forEach((m, k) => {
+      const i = marks[k >> 1]; m.visible = i !== undefined;
+      if (i === undefined) return;
+      const s = g.stickers[i], at = this.place(s.cell, s.axis, s.sign, 0.0045 + (k % 2) * 0.0025);
+      if (turn && s.cell[turn.axis] === turn.layer) m.matrix.multiplyMatrices(rot, at); else m.matrix.copy(at);
+    });
     this.chevrons.forEach((c) => { c.visible = false; });
     if (next) {
       const sign = next.turns === 3 ? -1 : 1;
       g.ring[next.axis][next.layer].forEach((i, k) => {
         const s = g.stickers[i], up = new THREE.Vector3().crossVectors(AX[next.axis], AX[s.axis]).multiplyScalar(sign * s.sign);
-        [1.5, 1].forEach((scale, j) => { const c = this.chevrons[2 * k + j]; c.visible = true; c.matrix.copy(this.place(s.cell, s.axis, s.sign, 0.006 + j * 0.003, up, scale)); });
+        [1.5, 1].forEach((scale, j) => { const c = this.chevrons[2 * k + j]; c.visible = true; c.matrix.copy(this.place(s.cell, s.axis, s.sign, 0.009 + j * 0.003, up, scale)); });
       });
     }
     const tight = Math.min(1, this.camera.aspect), dist = 1.78 / Math.sin((this.camera.fov * Math.PI) / 360) / tight;
@@ -177,7 +190,7 @@ export class Cube3D {
   };
   private move = (e: PointerEvent): void => {
     const d = this.drag;
-    if (!d) { if (e.pointerType === 'mouse' && this.game.canHover()) { const h = this.pick(e.clientX, e.clientY); this.setHover(h ? h.sticker : null); this.canvas.style.cursor = !h || this.game.mode === 'studio' ? 'move' : this.game.mode === 'colora' ? 'pointer' : 'grab'; } return; }
+    if (!d) { if (e.pointerType === 'mouse' && this.game.canHover()) { const h = this.pick(e.clientX, e.clientY); this.setHover(h ? h.sticker : null); this.canvas.style.cursor = !h || (!this.game.canGrab() && this.game.mode !== 'colora') ? 'move' : this.game.mode === 'colora' ? 'pointer' : 'grab'; } return; }
     if (e.pointerId !== d.id) return;
     const dx = e.clientX - d.x, dy = e.clientY - d.y;
     if (d.mode === 'orbit') { this.orbit((e.clientX - d.px) * 0.009, (e.clientY - d.py) * 0.009); d.px = e.clientX; d.py = e.clientY; return; }

@@ -45,7 +45,7 @@ export class Diagram2D {
     const k = this.canvas.width / this.w, d = diagram(n), g = geometry(n), s = this.scale;
     const X = (p: Pt) => this.ox + p[0] * s, Y = (p: Pt) => this.oy + p[1] * s;
     c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, this.w, this.h);
-    const turn = game.turn, next = !turn && !game.busy && game.path?.length ? game.path[0] : null;
+    const turn = game.turn, next = game.nextMove, marks = new Set(game.marks());
     const lit = game.scrambling ? null : turn ?? next ?? game.hover;
     const hs = !turn && !next ? game.hoverSticker : null, thin = Math.max(1.1, s * 0.014);
     const circle = (axis: number, layer: number, width: number, color: string) => {
@@ -73,6 +73,9 @@ export class Diagram2D {
       const p = turn ? movingPoint(n, i, turn.axis, turn.layer, turn.quarters) : d.points[i];
       c.beginPath(); c.arc(X(p), Y(p), dot - thin * 0.6, 0, 2 * Math.PI); c.fillStyle = COLORS[game.colorOf(i)] ?? '#dedbd3'; c.fill();
       c.lineWidth = i === hs ? thin * 2.6 : thin * 1.25; c.strokeStyle = INK; c.stroke();
+      if (marks.has(i)) { // pezzo da seguire: anello scuro interno bordato di bianco
+        c.beginPath(); c.arc(X(p), Y(p), dot * 0.56, 0, 2 * Math.PI); c.lineWidth = dot * 0.5; c.strokeStyle = '#fff'; c.stroke(); c.lineWidth = dot * 0.26; c.strokeStyle = INK; c.stroke();
+      }
     };
     const moving = (i: number) => !!turn && g.stickers[i].cell[turn.axis] === turn.layer;
     for (let i = 0; i < d.points.length; i++) if (!moving(i)) draw(i);

@@ -9,8 +9,10 @@ import { Diagram2D } from './render/diagram2d';
 import { load, save, type Saved } from './storage';
 import { Camera } from './ui/Camera';
 import { Help } from './ui/Help';
+import { LessonList, LessonStrip } from './ui/Lessons';
 import { Net, Palette, usePaintReport } from './ui/Paint';
 import { SequenceList, StudyStrip } from './ui/Study';
+import { LESSONS } from './engine/lessons';
 import { isCenter } from './engine/paint';
 import { SEQUENCES } from './engine/sequences';
 
@@ -93,8 +95,7 @@ export function App() {
       if (k === 'home') { cube.current?.resetView(); return; }
       if (k === 'escape' && game.mode !== 'gioco') { game.leaveMode(); return; }
       if (game.mode === 'colora') { if (/^[1-6]$/.test(k)) game.setBrush(Number(k) - 1); else if (k === '0') game.setBrush(-1); return; }
-      if (k === ' ' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); if (game.mode === 'studio') game.runStudy(false); else game.step(); return; }
-      if (game.mode !== 'gioco') return;
+      if (k === ' ' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); if (game.mode === 'studio') game.runStudy(false); else if (game.mode === 'lezione') game.lessonNext(); else game.step(); return; }
       const n = game.n, outer = 'rufldb'.indexOf(k), mid = 'mes'.indexOf(k), inv = e.shiftKey;
       if (outer < 0 && (mid < 0 || n % 2 === 0)) { if (k !== 'shift') deep = false; return; }
       unlockAudio();
@@ -110,8 +111,9 @@ export function App() {
 
   const act = (f: () => void) => () => { unlockAudio(); f(); };
   /** Cambiando formato si resta nella modalita' in cui si e'. */
-  const resize = (s: Size) => { const m = game.mode; if (s === game.n) return; game.setSize(s); if (m === 'colora') game.openPaint(); else if (m === 'studio') game.openStudy(SEQUENCES[s][0].text); };
+  const resize = (s: Size) => { const m = game.mode; if (s === game.n) return; game.setSize(s); if (m === 'colora') game.openPaint(); else if (m === 'studio') game.openStudy(SEQUENCES[s][0].text); else if (m === 'lezione' && LESSONS[s].length) game.openLesson(LESSONS[s][0].id); };
   const n = game.n, best = game.best(), idle = game.canGrab(), path = game.path, mode = game.mode, report = usePaintReport(game);
+  const tip = game.advice(), lesson = game.lesson, follow = lesson ? LESSONS[n][LESSONS[n].indexOf(lesson.data) + 1] : undefined;
   const [mantissa, exponent] = POSITIONS[n];
   const isDone = report.state !== null && isSolved(n, report.state);
 
@@ -124,6 +126,7 @@ export function App() {
         </div>
         {mode === 'colora' && <p className="lead">{n === 4 ? 'Il 4×4 non ha centri fissi: scegli tu un verso e non cambiarlo mentre copi i colori.' : "Tieni il cubo con il centro blu sopra, l'arancione davanti e il bianco a destra. Copia i colori di ogni faccia."}</p>}
         {mode === 'studio' && <p className="lead">L'ordine è quante volte va ripetuta una sequenza perché il cubo torni com'era.</p>}
+        {mode === 'lezione' && <p className="lead">Il metodo di riduzione, una tappa alla volta. I pezzi in grigio non contano nella lezione aperta.</p>}
         {mode === 'gioco' && <dl className="meter">
           {prefs.timer && (
             <div><dt>Tempo</dt><dd>
@@ -137,13 +140,14 @@ export function App() {
         </dl>}
       </header>
 
-      <main className={`stage ${mode === 'colora' ? 'entrambi painting' : view}${mode === 'studio' ? ' studying' : ''}`}>
+      <main className={`stage ${mode === 'colora' ? 'entrambi painting' : view}${mode === 'studio' || mode === 'lezione' ? ' studying' : ''}`}>
         <div className="pane"><canvas ref={cubeCanvas} aria-label={`Cubo ${n} per ${n} in tre dimensioni: trascina una casella per girare uno strato, lo sfondo per girare la vista`} />
           {noWebgl && <p className="notice">Questo browser non mostra la grafica 3D. Puoi giocare con il diagramma a cerchi.</p>}
         </div>
         <div className="pane"><canvas ref={ringCanvas} aria-label="Diagramma a cerchi: ogni cerchio è uno strato, trascinalo per girarlo" /></div>
         {mode === 'colora' && <div className="pane netpane"><Net game={game} bad={report.bad} onFace={(f) => cube.current?.showFace(f)} /></div>}
         {mode === 'studio' && <SequenceList game={game} />}
+        {mode === 'lezione' && <LessonList game={game} learned={game.learned()} />}
         {game.result && (
           <div className="result" role="status">
             <strong>Risolto</strong>
@@ -154,11 +158,11 @@ export function App() {
       </main>
 
       <section className="strip" aria-live="polite">
-        {mode === 'studio' ? <StudyStrip game={game} /> : mode === 'colora' ? (
+        {mode === 'studio' ? <StudyStrip game={game} /> : mode === 'lezione' ? <LessonStrip game={game} /> : mode === 'colora' ? (
           <p className={report.problem ? 'error' : ''}>{report.problem ?? (report.missing ? `${report.missing === 1 ? 'Manca 1 adesivo' : `Mancano ${report.missing} adesivi`}.` : isDone ? 'È già risolto.' : 'I colori sono coerenti: il cubo si può risolvere.')}</p>
         ) : game.thinking ? <p>{n === 3 ? 'Cerco una strada corta…' : 'Cerco una strada: può richiedere qualche secondo…'}</p> : path ? (
           <div className="path">
-            <p><b>{path.length}</b> {path.length === 1 ? 'mossa' : 'mosse'} alla fine{path[0]?.phase !== undefined && n > 3 && ` · ${PHASES[path[0].phase]}`}</p>
+            <p className="left"><b>{path.length}</b> {path.length === 1 ? 'mossa' : 'mosse'} alla fine{path[0]?.phase !== undefined && n > 3 && ` · ${PHASES[path[0].phase]}`}</p>
             {game.other && <div className="seg small" role="group" aria-label="Tipo di strada">{(['riduzione', 'ritroso'] as const).map((r) => <button key={r} aria-pressed={game.route === r} disabled={!idle} onClick={() => { if (game.route !== r) game.swapRoute(); }}>{r === 'riduzione' ? 'Riduzione' : 'A ritroso'}</button>)}</div>}
             <ol>{path.map((m, i) => <li key={`${path.length - i}`} className={`${i === 0 ? 'now' : ''}${n > 3 && m.phase !== undefined && i > 0 && m.phase !== path[i - 1].phase ? ' first' : ''}`} data-phase={n > 3 && m.phase !== undefined && i > 0 && m.phase !== path[i - 1].phase ? PHASES[m.phase] : undefined}>{notation(n, m)}</li>)}</ol>
             <div className="group">
@@ -167,6 +171,7 @@ export function App() {
               <button className="btn main" onClick={act(() => game.toggleAuto())}>{game.auto ? 'Ferma' : 'Fino in fondo'}</button>
               <button className="btn" onClick={act(() => game.closePath())}>Chiudi</button>
             </div>
+            {tip && <div className="why"><p><b>{tip.title}{tip.total > 0 && `, ${tip.done} su ${tip.total}`}.</b> {tip.text}</p>{tip.lesson && <button className="link" onClick={act(() => game.openLesson(tip.lesson!))}>Apri la lezione</button>}</div>}
           </div>
         ) : (
           <p className="facts"><span><b>{6 * n * n}</b> adesivi</span><span><b>{3 * n}</b> cerchi</span><span><b>{4 * n}</b> adesivi per cerchio</span><span><b>{mantissa} × 10<sup>{exponent}</sup></b> posizioni</span></p>
@@ -193,6 +198,22 @@ export function App() {
             <button className="btn exit" onClick={() => game.leaveMode()}>Esci</button>
           </div>
         </footer>
+      ) : mode === 'lezione' && lesson ? (
+        <footer className="modebar">
+          <div className="group">
+            {lesson.practice ? <>
+              <button className="btn" onClick={act(() => game.undo())} disabled={!idle || !game.undoStack.length}>Annulla</button>
+              <button className="btn" onClick={act(() => game.restartLesson(true))} disabled={!game.undoStack.length}>Da capo</button>
+              <button className="btn" onClick={act(() => game.restartLesson(false))}>Rivedi</button>
+            </> : <>
+              <button className="btn" onClick={act(() => game.lessonBack())} disabled={game.busy || lesson.step === 0}>Indietro</button>
+              {lesson.ended ? <button className="btn" onClick={act(() => game.restartLesson(false))}>Rivedi</button> : <button className="btn main" onClick={act(() => game.lessonNext())} disabled={game.busy}>Esegui</button>}
+              {lesson.data.id !== 'pezzi' && <button className={`btn${lesson.ended ? ' main' : ''}`} onClick={act(() => game.restartLesson(true))}>Prova tu</button>}
+            </>}
+            {lesson.ended && follow && <button className={`btn${lesson.practice || lesson.data.id === 'pezzi' ? ' main' : ''}`} onClick={act(() => game.openLesson(follow.id))}>Prossima</button>}
+            <button className="btn exit" onClick={() => { cube.current?.resetView(); game.leaveMode(); }}>Esci</button>
+          </div>
+        </footer>
       ) : <footer>
         <div className="group plays">
           <button className="btn main" onClick={act(() => game.mix())} disabled={game.scrambling}>Mescola</button>
@@ -203,6 +224,7 @@ export function App() {
           {n === 3 && <button className="btn" onClick={act(() => game.photo())} title="La posizione della foto da cui nasce il progetto">Foto</button>}
           <button className="btn" onClick={act(() => game.openPaint())} title="Inserisci i colori di un cubo reale">Colora</button>
           <button className="btn" onClick={act(() => game.openStudy(SEQUENCES[n][0].text))} title="Sequenze classiche e loro ordine">Studio</button>
+          {n > 3 && <button className="btn" onClick={act(() => game.openLesson(LESSONS[n][0].id))} title="Il metodo di riduzione spiegato passo per passo">Impara</button>}
         </div>
         <div className="group">
           <div className="seg small" role="group" aria-label="Vista">

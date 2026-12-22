@@ -53,15 +53,22 @@ Sequenze classiche per ogni formato, comprese le parità di 4×4 e 5×5, più un
 
 ![La prima parità del 4×4](docs/img/studio-4x4.png)
 
+## Impara: il metodo di riduzione
+
+Sui formati 4×4 e 5×5 otto lezioni insegnano il metodo: centri, spigoli, parità, finale. Ogni passo è spiegato prima di essere eseguito, i pezzi che non contano restano grigi e con «Prova tu» si ripete la manovra da soli. Anche la strada verso la soluzione spiega che cosa sta facendo e cerchia i pezzi da seguire.
+
+![La lezione sugli spigoli](docs/img/impara.png)
+
 ## Struttura
 
 ```
 src/engine/   motore puro: cubo, mosse, geometria del diagramma, risolutore 3×3 (solver3.ts)
               e per riduzione (reduce.ts), controllo dei colori (paint.ts), lettura delle
-              immagini (vision.ts), sequenze e ordini (sequences.ts)
+              immagini (vision.ts), sequenze e ordini (sequences.ts), spiegazione della
+              strada (coach.ts), lezioni (lessons.ts)
 src/game/     regista della partita: stato e angolo unici per le due viste
 src/render/   vista 3D (Three.js) e diagramma (canvas 2D)
-src/ui/       pannelli Colora, fotocamera e Studio, finestra di aiuto
+src/ui/       pannelli Colora, fotocamera, Studio e Impara, finestra di aiuto
 tests/        test del motore; foto.json contiene i 54 colori letti dalla foto di partenza
 e2e/          prove nel browser (Python + Playwright); camera.py usa un video simulato
 public/       manifest, service worker, icone

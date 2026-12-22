@@ -4,7 +4,7 @@
    - richieste di altri siti: non intercettate.
    ignoreVary: la copia salvata vale anche se il server dichiara "Vary" (succede con vite preview). */
 // Il numero va aumentato a ogni nuova pubblicazione: cosi' anche i file usati di rado, come il risolutore, si riscaricano subito.
-const CACHE = 'cube-rubik-v3';
+const CACHE = 'cube-rubik-v4';
 const SHELL = ['./', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 // precache.json e' scritto dalla build ed elenca tutti i file generati: programma, stile, caratteri e risolutore.

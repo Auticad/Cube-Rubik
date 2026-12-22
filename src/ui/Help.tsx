@@ -29,6 +29,8 @@ export function Help({ n, onClose }: { n: number; onClose: () => void }) {
         <p>Inserisci i colori di un cubo reale 3×3, 4×4 o 5×5 e fallo risolvere, a mano o con la fotocamera. Tieni il cubo sempre nello stesso verso: blu sopra, arancione davanti, bianco a destra. Il 4×4 non ha centri fissi: va bene qualunque verso, purché sempre lo stesso. A mano puoi colorare lo sviluppo, anche strisciando, oppure il cubo in 3D. Gli errori vengono segnalati mentre inserisci. I tasti da <kbd>1</kbd> a <kbd>6</kbd> scelgono il colore, <kbd>0</kbd> la gomma.</p>
         <h3>Studio</h3>
         <p>Raccoglie le sequenze classiche di ogni formato, comprese le parità dei cubi grandi, con il loro ordine: quante ripetizioni servono perché il cubo torni com'era. È il minimo comune multiplo delle durate dei cicli dei pezzi. Nei cubi grandi i centri dello stesso colore contano come uguali. Puoi provare anche una sequenza tua. La partita in corso resta in sospeso e la ritrovi uscendo.</p>
+        <h3>Impara</h3>
+        <p>Sui formati 4×4 e 5×5 trovi le lezioni sul metodo di riduzione: ogni passo è spiegato prima di essere eseguito, poi con Prova tu lo rifai da solo. Anche Strada spiega che cosa sta facendo sul tuo cubo e cerchia i pezzi da seguire. Le sue mosse sono pensate per essere poche, quelle delle lezioni per essere ricordate.</p>
         <h3>Tempo</h3>
         <p>Parte alla prima mossa dopo aver mescolato e non impone limiti: puoi metterlo in pausa toccandolo o nasconderlo. Le partite concluse con la strada non entrano nei record.</p>
         <button className="btn main" onClick={onClose}>Ho capito</button>

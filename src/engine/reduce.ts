@@ -10,7 +10,9 @@ import { applyMove, geometry, type Axis, type Move } from './cube';
 import { simplify } from './moves';
 import { solveColors, toCubie } from './solver3';
 
-export const PHASES = ['Centri', 'Spigoli', 'Finale'] as const;
+/** Tappe della soluzione: i centri si fanno in tre passaggi. */
+export const PHASES = ['Centri 1 di 3', 'Centri 2 di 3', 'Centri 3 di 3', 'Spigoli', 'Finale'] as const;
+export const PAIRING = 3, LAST = 4;
 
 type Colors = Uint8Array;
 interface Kind { bytes: Int32Array[]; at: number[] }
@@ -174,7 +176,8 @@ const mask = (kit: Kit, c: Colors, want: (color: number) => boolean) => kit.kind
 function solveCenters(kit: Kit, start: Colors, width: number): Move[] | null {
   const { n } = kit, out: Move[] = [];
   let c = start, parity = wingParity(n, c);
-  const go = (ids: number[] | null) => { if (!ids) return false; const ms = ids.map((i) => kit.moves[i]); ids.forEach((i) => { if (kit.inner[i] && kit.quarter[i]) parity ^= 1; }); c = run(n, c, ms); out.push(...ms); return true; };
+  let pass = 0;
+  const go = (ids: number[] | null) => { if (!ids) return false; const phase = pass++, ms = ids.map((i) => ({ ...kit.moves[i], phase })); ids.forEach((i) => { if (kit.inner[i] && kit.quarter[i]) parity ^= 1; }); c = run(n, c, ms); out.push(...ms); return true; };
   const all = kit.moves.map((_, i) => i);
   return go(descend(kit, mask(kit, c, (v) => v === 0 || v === 3), 0, all, (k, m) => kit.d1[k][rank24(m)], width))
     && go(descend(kit, mask(kit, c, (v) => v === 2 || v === 5), parity, kit.s2, (k, m, p) => kit.d2[k][index2(m, p)], width))
@@ -259,7 +262,7 @@ const uniform = (n: number, c: Colors) => { for (let i = 0; i < c.length; i++) i
 /** Se il cubo e' a una o due mosse dalla soluzione non ha senso smontarlo: si cerca direttamente. */
 function nearby(n: number, c: Colors): Move[] | null {
   if (uniform(n, c)) return [];
-  const all = [0, 1, 2].flatMap((axis) => Array.from({ length: 3 * n }, (_, k): Move => ({ axis: axis as Axis, layer: Math.floor(k / 3), turns: 1 + (k % 3), phase: 2 })));
+  const all = [0, 1, 2].flatMap((axis) => Array.from({ length: 3 * n }, (_, k): Move => ({ axis: axis as Axis, layer: Math.floor(k / 3), turns: 1 + (k % 3), phase: LAST })));
   const one = all.map((m) => applyMove(n, c, m));
   for (let i = 0; i < all.length; i++) if (uniform(n, one[i])) return [all[i]];
   for (let i = 0; i < all.length; i++) for (const m of all) if (uniform(n, applyMove(n, one[i], m))) return simplify([all[i], m]);
@@ -295,7 +298,7 @@ export function solveBig(n: number, input: ArrayLike<number>, budgetMs = 2500): 
       const last = solveColors(asThree(n, c2), 160);
       if (!last) continue;
       const tag = (ms: readonly Move[], phase: number) => ms.map((m) => ({ ...m, phase }));
-      const total: Move[] = simplify([...tag(centers, 0), ...tag(e, 1), ...tag(last.map((m) => ({ ...m, layer: m.layer ? n - 1 : 0 })), 2)]).map((m) => unturn(n, m, axes));
+      const total: Move[] = simplify([...centers, ...tag(e, PAIRING), ...tag(last.map((m) => ({ ...m, layer: m.layer ? n - 1 : 0 })), LAST)]).map((m) => unturn(n, m, axes));
       if (!best || total.length < best.length) best = total;
     }
   }

@@ -78,6 +78,11 @@ footer { justify-content: space-between; }
 .finder { position: relative; width: min(100%, 52dvh); margin: 0 auto; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--ink); } .finder.off { display: none; } .finder video { width: 100%; height: 100%; object-fit: cover; display: block; } .finder.mirrored video { transform: scaleX(-1); }
 .finder .grid { position: absolute; display: grid; border: 2px solid var(--label); border-radius: 6px; } .finder .grid span { display: grid; place-items: center; box-shadow: inset 0 0 0 .75px rgb(251 220 76 / .8); } .finder .grid i { width: 26%; aspect-ratio: 1; border-radius: 50%; border: 2px solid var(--ink); box-shadow: 0 0 0 1.5px #fff; }
 .shots { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.lessons ul { height: 100%; } .lessons li b { grid-column: 1 / -1; } .lessons li span { grid-column: 1 / -1; }
+.study.lesson { grid-template-columns: 1fr; } .study li.past { color: var(--soft); background: none; box-shadow: inset 0 0 0 1px var(--rule); }
+.app:has(.why) .strip { height: auto; min-height: 58px; } .path:has(.why) { flex-wrap: wrap; padding: 8px 0; row-gap: 6px; }
+.path .why { flex-basis: 100%; display: flex; align-items: baseline; gap: 14px; } .path .why p { white-space: normal; line-height: 1.4; min-height: 2.8em; flex: 1; } .why b { font-weight: 600; }
+.link { border: 0; background: none; padding: 6px 0; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 .palette { display: flex; gap: 6px; flex-wrap: wrap; }
 .palette button { display: grid; justify-items: center; gap: 2px; min-width: 52px; padding: 5px 6px 3px; border: 1.5px solid transparent; border-radius: 8px; background: none; }
 .palette button[aria-pressed='true'] { background: var(--card); border-color: var(--ink); }
@@ -122,7 +127,6 @@ kbd { font: inherit; font-size: 14px; font-weight: 600; border: 1px solid var(--
   .path { flex-wrap: wrap; gap: 4px 10px; padding: 6px 0; } .path:has(.seg) { justify-content: space-between; } .path:has(.seg) ol { flex-basis: 100%; } .path .group { width: 100%; } .path .btn { flex: 1; }
   footer { gap: 6px; } .group { gap: 6px; } footer .group { width: 100%; }
   footer .plays { display: grid; grid-template-columns: repeat(4, 1fr); }
-  footer .plays .btn:nth-child(7):last-child { grid-column: span 2; }
   footer:not(.modebar) .group:last-child { flex-wrap: nowrap; } footer:not(.modebar) .group:last-child .btn { flex: 1; padding: 0 4px; font-size: 14px; } .seg.small button { min-width: 0; padding: 0 7px; font-size: 14px; }
   .btn { padding: 0 8px; }
   .result { bottom: 50%; transform: translate(-50%, 50%); flex-direction: column; gap: 6px; padding: 14px 18px; }
@@ -134,9 +138,10 @@ kbd { font: inherit; font-size: 14px; font-weight: 600; border: 1px solid var(--
 @media (max-width: 640px) {
   .lead { font-size: 14px; min-width: 100%; }
   .modebar .palette { width: 100%; justify-content: space-between; gap: 2px; } .palette button { min-width: 0; padding: 4px; } .modebar .group:not(:first-child) .btn, .modebar .group:first-child .btn { flex: 1; } .strip > p { font-size: 14px; }
-  .study p { font-size: 14px; } .sequences form label { display: none; }
+  .app:has(.path .why) footer .plays { display: none; } /* mentre si segue la strada lo spazio serve al cubo */
+  .study p { font-size: 14px; } .path .why { gap: 10px; } .path .why p { font-size: 14px; line-height: 1.35; } .why .link { font-size: 14px; white-space: normal; max-width: 60px; text-align: right; } .sequences form label { display: none; }
 }
 /* Tablet: con due strade l'elenco delle mosse va su una riga propria */
 @media (max-width: 900px) and (min-height: 481px) { .strip:has(.path .seg) { height: auto; } .path:has(.seg) { flex-wrap: wrap; gap: 6px 10px; padding: 6px 0; justify-content: space-between; } .path:has(.seg) ol { flex-basis: 100%; } }
 /* Finestre basse (telefono in orizzontale): si rinuncia alla riga dei numeri */
-@media (max-height: 480px) and (min-aspect-ratio: 1/1) { .app { gap: 5px; padding-block: 6px; } h1 { font-size: 20px; padding: 4px 8px; } .strip:has(.facts) { display: none; } .strip { height: 46px; } .strip:has(> p) { height: 28px; } .app:has(.study) .strip { min-height: 0; } .study { padding: 3px 0; } .study p { display: none; } .path { gap: 8px; } .path .group { flex-wrap: nowrap; gap: 5px; } .path .btn, .path .seg button { padding: 0 8px; font-size: 14px; white-space: nowrap; } .path ol { min-width: 60px; } .path p { font-size: 14px; } .btn, .seg button { min-height: 34px; } .meter > div { display: flex; align-items: baseline; gap: 5px; min-width: 0; } .meter dd { font-size: 17px; } }
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) { .app { gap: 5px; padding-block: 6px; } h1 { font-size: 20px; padding: 4px 8px; } .strip:has(.facts) { display: none; } .strip { height: 46px; } .strip:has(> p) { height: 28px; } .app:has(.study) .strip { min-height: 0; } .study { padding: 3px 0; } .study p { display: none; } .study.lesson ol, .app:has(.study.lesson) .lead { display: none; } .study.lesson p { display: block; font-size: 14px; min-height: 0; } .path { gap: 8px; } .path .group { flex-wrap: nowrap; gap: 5px; } .path .btn, .path .seg button { padding: 0 8px; font-size: 14px; white-space: nowrap; } .path ol { min-width: 60px; } .path .why { display: none; } .path p { font-size: 14px; } .btn, .seg button { min-height: 34px; } .meter > div { display: flex; align-items: baseline; gap: 5px; min-width: 0; } .meter dd { font-size: 17px; } }
