@@ -45,7 +45,7 @@ export function simplify(ms: readonly Move[]): Move[] {
     if (k >= 0 && out[k].axis === m.axis) {
       const s = (out[k].turns + t) % 4;
       if (s) out[k] = { ...out[k], turns: s }; else out.splice(k, 1);
-    } else out.push({ axis: m.axis, layer: m.layer, turns: t });
+    } else out.push(m.phase === undefined ? { axis: m.axis, layer: m.layer, turns: t } : { axis: m.axis, layer: m.layer, turns: t, phase: m.phase });
   }
   return out;
 }

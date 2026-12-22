@@ -16,7 +16,7 @@ export default defineConfig(({ mode }) => ({
   plugins: [react(), precacheList()],
   base: mode === 'pages' ? '/Cube-Rubik/' : './',
   worker: { format: 'es' as const },
-  build: { chunkSizeWarningLimit: 700 },
+  build: { chunkSizeWarningLimit: 800 },
   server: { port: 5175 },
   preview: { port: 4175 },
   test: { environment: 'node', include: ['tests/**/*.test.ts'] }

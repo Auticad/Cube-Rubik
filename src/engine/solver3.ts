@@ -120,8 +120,11 @@ export function colorsByCenter(state: State): number[] {
   return Array.from(state, (_, i) => place[colorAt(3, state, i)]);
 }
 
-export function solve3(state: State, budgetMs = 1200): Move[] | null {
-  const c0 = toCubie(colorsByCenter(state));
+export const solve3 = (state: State, budgetMs = 1200): Move[] | null => solveColors(colorsByCenter(state), budgetMs);
+
+/** Risolve a partire dai 54 colori, espressi come faccia d'arrivo; null se la posizione e' impossibile. */
+export function solveColors(colors: readonly number[], budgetMs: number): Move[] | null {
+  const c0 = toCubie(colors);
   if (!c0) return null;
   const t = prepare(), end = Date.now() + budgetMs;
   let best: number[] | null = null, bound = 32, nodes = 0, stop = false;

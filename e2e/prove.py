@@ -178,6 +178,30 @@ async def main():
         await btn('Esci').click(); check('studio: uscendo si ritrova la partita', before == await p.evaluate(f'() => [Array.from({G}.state).join(), {G}.moves, {G}.undoStack.length]'))
         await btn('Studio').click(); await p.reload(); await p.wait_for_timeout(400); check('studio: anche ricaricando la partita e\' salva', before[0] == await p.evaluate(f'() => Array.from({G}.state).join()'))
 
+        # cubi grandi: due strade, inserimento, studio
+        for n in (4, 5):
+            await btn(f'{n}×{n}').click(); await btn('Mescola').click(); await idle(p); await btn('Strada').click(); await idle(p)
+            r = await p.evaluate(f'() => [{G}.path.length, {G}.other.length, {G}.route]'); text = await p.locator('.path p').inner_text()
+            check(f'{n}x{n}: riduzione calcolata, con la strada a ritroso come alternativa', r[2] == 'riduzione' and 'Centri' in text and r[0] < 140, f'{r} {text}')
+            if n == 5: await p.screenshot(path='/tmp/due-strade.png')
+            await btn('Avanti').click(); await idle(p); await btn('A ritroso').click(); q = await p.evaluate(f'() => [{G}.path.length, {G}.route]')
+            check(f'{n}x{n}: si puo\' cambiare strada a meta\'', q[1] == 'ritroso' and q[0] <= r[1] + 1, q)
+            await btn('Riduzione').click(); await btn('Fino in fondo').click(); await p.wait_for_function(f'() => {G}.solved', timeout=90000); check(f'{n}x{n}: la riduzione arriva in fondo', True)
+            await btn('Mescola').click(); await idle(p); want = await p.evaluate(f'() => Array.from({G}.state, (_, i) => {G}.colorOf(i))'); await btn('Colora').click()
+            pal = p.locator('.palette button')
+            for color in range(6):
+                await pal.nth(color).click()
+                await p.evaluate('([w, c, n]) => w.forEach((v, i) => { if (v === c && !(n === 5 && i % 25 === 12)) cubeRubik.game.dab(i); })', [want, color, n])
+            await p.wait_for_timeout(100); check(f'{n}x{n}: colori inseriti e accettati', await btn('Risolvi').is_enabled(), await p.locator('.strip').inner_text())
+            await p.screenshot(path=f'/tmp/colora{n}.png')
+            await btn('Risolvi').click(); await idle(p); r = await p.evaluate(f'() => [Array.from({G}.state, (_, i) => {G}.colorOf(i)), {G}.path.length, {G}.other]')
+            check(f'{n}x{n}: il cubo inserito ha la sua strada', r[0] == want and r[1] > 0 and r[2] is None, r[1])
+            await btn('Studio').click(); await p.wait_for_timeout(150); await btn('Fino al ritorno').click(); await p.wait_for_function(f'() => !{G}.studying', timeout=60000)
+            t = await p.locator('.study').inner_text(); check(f'{n}x{n}: studio, la parita\' torna dopo 2', await p.evaluate(f'() => {G}.run.reps') == 2 and 'tornato' in t, t.replace(chr(10), ' ')[:150]); await p.screenshot(path=f'/tmp/studio{n}.png')
+            await p.locator('#tua').fill("Rw U M" if n == 5 else "Rw U"); await p.keyboard.press('Enter'); r = await p.evaluate(f'() => [{G}.run.text, {G}.run.info.order]'); await btn('Fino al ritorno').click(); await p.wait_for_function(f'() => !{G}.studying', timeout=60000)
+            check(f'{n}x{n}: studio, sequenza propria con strati larghi', await p.evaluate(f'() => {G}.solved && {G}.run.reps === {G}.run.info.order'), r)
+            await btn('3×3').click(); check('cambiando formato si resta in Studio', await p.evaluate(f'() => {G}.mode === "studio" && {G}.n === 3')); await btn('Esci').click()
+
         # telefono, con tocco vero
         m = await b.new_context(viewport={'width': 390, 'height': 760}, has_touch=True, is_mobile=True, device_scale_factor=3)
         h = await m.new_page(); h.on('pageerror', lambda e: errs.append(str(e)))
@@ -203,6 +227,15 @@ async def main():
             check(f'telefono: {mode} sta nello schermo', over[0] <= over[1] + 1 and over[2] <= over[3] and over[4] > 150, over)
             if mode == 'Colora': await h.locator('.palette button').nth(1).tap(); await h.locator('[data-cell="27"]').tap(); check('telefono: si colora con il dito', await h.evaluate(f'() => {G}.paint[27]') == 1)
             await h.get_by_role('button', name='Esci').tap()
+        for n in (4, 5):
+            await h.get_by_role('button', name=f'{n}×{n}').tap(); await h.get_by_role('button', name='Colora').tap(); await h.wait_for_timeout(300)
+            await h.locator('.faces button').nth(5).tap(); await h.locator('.palette button').nth(5).tap(); i = 3 * n * n; await h.locator(f'[data-cell="{i}"]').tap(); await h.wait_for_timeout(450)
+            box = await h.locator(f'[data-cell="{i}"]').bounding_box(); over = await h.evaluate('() => document.querySelector(".app").scrollHeight <= innerHeight + 1 && document.documentElement.scrollWidth <= innerWidth')
+            check(f'telefono {n}x{n}: una faccia alla volta, caselle toccabili', await h.evaluate(f'() => {G}.paint[{i}]') == 5 and box['width'] >= 26 and over, round(box['width'])); await h.screenshot(path=f'/tmp/tel{n}.png')
+            await h.get_by_role('button', name='Esci').tap()
+            await h.get_by_role('button', name='Mescola').tap(); await idle(h); await h.get_by_role('button', name='Strada').tap(); await idle(h); await h.wait_for_timeout(200)
+            w = await h.evaluate('() => [document.querySelector(".app").scrollHeight <= innerHeight + 1, Math.round(document.querySelector(".path ol").getBoundingClientRect().width)]'); check(f'telefono {n}x{n}: due strade, elenco delle mosse leggibile', w[0] and w[1] > 300, w); await h.screenshot(path=f'/tmp/telstrada{n}.png')
+        await h.get_by_role('button', name='3×3').tap()
         await h.get_by_role('button', name='Mescola').tap(); await idle(h)
         await h.get_by_role('button', name='Strada').tap(); await idle(h); await h.wait_for_timeout(300)
         over = await h.evaluate('() => document.querySelector(".app").scrollHeight > innerHeight + 1 || document.documentElement.scrollWidth > innerWidth')

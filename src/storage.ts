@@ -1,12 +1,14 @@
 /** Partite in corso, record e preferenze nel browser. Se la memoria non e' disponibile si gioca lo stesso. */
+import { isCenter } from './engine/paint';
 import { SIZES, geometry, isValidState, type Axis, type Move, type Size } from './engine/cube';
 
 export interface Slot { state: number[]; trail: Move[]; moves: number; ms: number; playing: boolean; assisted: boolean }
 export interface Best { ms: number; moves: number }
-export interface Saved { size: Size; muted: boolean; timer: boolean; slots: Partial<Record<Size, Slot>>; best: Partial<Record<Size, Best>>; /** bozza del cubo inserito a mano */ paint: number[] | null }
+export interface Saved { size: Size; muted: boolean; timer: boolean; slots: Partial<Record<Size, Slot>>; best: Partial<Record<Size, Best>>; /** bozze dei cubi reali inseriti */ paints: Partial<Record<Size, number[]>> }
 
 const KEY = 'cube-rubik-v1';
-const defaults = (): Saved => ({ size: 3, muted: false, timer: true, slots: {}, best: {}, paint: null });
+const defaults = (): Saved => ({ size: 3, muted: false, timer: true, slots: {}, best: {}, paints: {} });
+const validPaint = (n: Size, p: unknown): p is number[] => Array.isArray(p) && p.length === 6 * n * n && p.every((c, i) => Number.isInteger(c) && c >= -1 && c < 6 && (!isCenter(n, i) || c === Math.floor(i / (n * n))));
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 
 function readSlot(n: Size, v: Slot | undefined): Slot | null {
@@ -23,7 +25,8 @@ export function load(): Saved {
     if (!v) return d;
     if (SIZES.includes(v.size as Size)) d.size = v.size as Size;
     d.muted = v.muted === true; d.timer = v.timer !== false;
-    if (Array.isArray(v.paint) && v.paint.length === 54 && v.paint.every((c, i) => Number.isInteger(c) && c >= -1 && c < 6 && (i % 9 !== 4 || c === Math.floor(i / 9)))) d.paint = v.paint;
+const old = (v as { paint?: number[] }).paint; // la versione 1.1 salvava solo il 3x3
+    for (const n of SIZES) { const p = v.paints?.[n] ?? (n === 3 ? old : undefined); if (validPaint(n, p)) d.paints[n] = p; }
     for (const n of SIZES) {
       const s = readSlot(n, v.slots?.[n]), b = v.best?.[n];
       if (s) d.slots[n] = s;

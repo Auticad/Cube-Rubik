@@ -62,7 +62,7 @@ export class Cube3D {
   }
   /** Gira la vista se la faccia (U R F D L B) non si vede: U R F dalla vista iniziale, D L B da quella opposta. */
   showFace(f: number): void {
-    const { axis, sign } = geometry(3).stickers[f * 9], yaw = this.back?.toYaw ?? this.yaw, pitch = this.back?.toPitch ?? this.pitch;
+    const { axis, sign } = geometry(this.game.n).stickers[f * this.game.n ** 2], yaw = this.back?.toYaw ?? this.yaw, pitch = this.back?.toPitch ?? this.pitch;
     const toward = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)][axis] * sign;
     if (toward > 0.3) return;
     if (f < 3) this.resetView(); else this.look(HOME.yaw + Math.PI, -HOME.pitch);

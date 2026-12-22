@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { click, fanfare, setMuted, unlockAudio } from './audio';
-import { SIZES, isSolved, type Axis } from './engine/cube';
+import { SIZES, isSolved, type Axis, type Size } from './engine/cube';
 import { notation } from './engine/moves';
+import { PHASES } from './engine/reduce';
 import { Game } from './game/game';
 import { Cube3D } from './render/cube3d';
 import { Diagram2D } from './render/diagram2d';
 import { load, save, type Saved } from './storage';
+import { Camera } from './ui/Camera';
 import { Help } from './ui/Help';
 import { Net, Palette, usePaintReport } from './ui/Paint';
 import { SequenceList, StudyStrip } from './ui/Study';
+import { isCenter } from './engine/paint';
 import { SEQUENCES } from './engine/sequences';
 
 type View = 'cubo' | 'entrambi' | 'cerchi';
@@ -37,7 +40,7 @@ export function App() {
   useEffect(() => { setMuted(prefs.muted); }, [prefs.muted]);
 
   const [view, setView] = useState<View>('entrambi');
-  const [help, setHelp] = useState(false);
+  const [help, setHelp] = useState(false), [camera, setCamera] = useState(false);
   const cubeCanvas = useRef<HTMLCanvasElement>(null), ringCanvas = useRef<HTMLCanvasElement>(null);
   const cube = useRef<Cube3D | null>(null), rings = useRef<Diagram2D | null>(null);
   const [noWebgl, setNoWebgl] = useState(false);
@@ -78,7 +81,7 @@ export function App() {
   useEffect(() => {
     let deep = false;
     const key = (e: KeyboardEvent) => {
-      if (help || (e.target instanceof HTMLInputElement)) return;
+      if (help || camera || (e.target instanceof HTMLInputElement)) return;
       const k = e.key.toLowerCase();
       if (e.ctrlKey || e.metaKey) {
         if (k === 'z') { e.preventDefault(); if (e.shiftKey) game.redo(); else game.undo(); } else if (k === 'y') { e.preventDefault(); game.redo(); }
@@ -103,21 +106,23 @@ export function App() {
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [game, help]);
+  }, [game, help, camera]);
 
   const act = (f: () => void) => () => { unlockAudio(); f(); };
+  /** Cambiando formato si resta nella modalita' in cui si e'. */
+  const resize = (s: Size) => { const m = game.mode; if (s === game.n) return; game.setSize(s); if (m === 'colora') game.openPaint(); else if (m === 'studio') game.openStudy(SEQUENCES[s][0].text); };
   const n = game.n, best = game.best(), idle = game.canGrab(), path = game.path, mode = game.mode, report = usePaintReport(game);
   const [mantissa, exponent] = POSITIONS[n];
-  const isDone = report.state !== null && isSolved(3, report.state);
+  const isDone = report.state !== null && isSolved(n, report.state);
 
   return (
     <div className="app">
       <header>
         <h1>Cube-Rubik</h1>
         <div className="seg" role="group" aria-label="Formato del cubo">
-          {SIZES.map((s) => <button key={s} aria-pressed={s === n} onClick={act(() => game.setSize(s))}>{s}×{s}</button>)}
+          {SIZES.map((s) => <button key={s} aria-pressed={s === n} onClick={act(() => resize(s))}>{s}×{s}</button>)}
         </div>
-        {mode === 'colora' && <p className="lead">Tieni il cubo con il centro blu sopra, l'arancione davanti e il bianco a destra. Copia i colori di ogni faccia.</p>}
+        {mode === 'colora' && <p className="lead">{n === 4 ? 'Il 4×4 non ha centri fissi: scegli tu un verso e non cambiarlo mentre copi i colori.' : "Tieni il cubo con il centro blu sopra, l'arancione davanti e il bianco a destra. Copia i colori di ogni faccia."}</p>}
         {mode === 'studio' && <p className="lead">L'ordine è quante volte va ripetuta una sequenza perché il cubo torni com'era.</p>}
         {mode === 'gioco' && <dl className="meter">
           {prefs.timer && (
@@ -151,10 +156,11 @@ export function App() {
       <section className="strip" aria-live="polite">
         {mode === 'studio' ? <StudyStrip game={game} /> : mode === 'colora' ? (
           <p className={report.problem ? 'error' : ''}>{report.problem ?? (report.missing ? `${report.missing === 1 ? 'Manca 1 adesivo' : `Mancano ${report.missing} adesivi`}.` : isDone ? 'È già risolto.' : 'I colori sono coerenti: il cubo si può risolvere.')}</p>
-        ) : game.thinking ? <p>Cerco una strada corta…</p> : path ? (
+        ) : game.thinking ? <p>{n === 3 ? 'Cerco una strada corta…' : 'Cerco una strada: può richiedere qualche secondo…'}</p> : path ? (
           <div className="path">
-            <p><b>{path.length}</b> {path.length === 1 ? 'mossa' : 'mosse'} alla fine{n > 3 && ' · a ritroso'}</p>
-            <ol>{path.map((m, i) => <li key={`${path.length - i}`} className={i === 0 ? 'now' : ''}>{notation(n, m)}</li>)}</ol>
+            <p><b>{path.length}</b> {path.length === 1 ? 'mossa' : 'mosse'} alla fine{path[0]?.phase !== undefined && n > 3 && ` · ${PHASES[path[0].phase]}`}</p>
+            {game.other && <div className="seg small" role="group" aria-label="Tipo di strada">{(['riduzione', 'ritroso'] as const).map((r) => <button key={r} aria-pressed={game.route === r} disabled={!idle} onClick={() => { if (game.route !== r) game.swapRoute(); }}>{r === 'riduzione' ? 'Riduzione' : 'A ritroso'}</button>)}</div>}
+            <ol>{path.map((m, i) => <li key={`${path.length - i}`} className={`${i === 0 ? 'now' : ''}${n > 3 && m.phase !== undefined && i > 0 && m.phase !== path[i - 1].phase ? ' first' : ''}`} data-phase={n > 3 && m.phase !== undefined && i > 0 && m.phase !== path[i - 1].phase ? PHASES[m.phase] : undefined}>{notation(n, m)}</li>)}</ol>
             <div className="group">
               <button className="btn" onClick={act(() => game.undo())} disabled={!idle || !game.undoStack.length}>Indietro</button>
               <button className="btn" onClick={act(() => game.step())} disabled={!idle || game.auto}>Avanti</button>
@@ -171,8 +177,9 @@ export function App() {
         <footer className="modebar">
           <Palette game={game} count={report.count} />
           <div className="group">
-            <button className="btn" onClick={() => game.clearPaint()} disabled={report.missing === 48}>Svuota</button>
-            <button className="btn" onClick={() => game.leaveMode()}>Esci</button>
+            <button className="btn" onClick={() => setCamera(true)}>Fotocamera</button>
+            <button className="btn" onClick={() => game.clearPaint()} disabled={game.paint.every((c, i) => c < 0 || isCenter(n, i))}>Svuota</button>
+            <button className="btn" onClick={() => { cube.current?.resetView(); game.leaveMode(); }}>Esci</button>
             <button className="btn main" disabled={!report.state || isDone} onClick={act(() => { cube.current?.resetView(); game.usePaint(report.state!); })}>Risolvi</button>
           </div>
         </footer>
@@ -187,15 +194,15 @@ export function App() {
           </div>
         </footer>
       ) : <footer>
-        <div className={`group plays${n === 3 ? ' eight' : ''}`}>
+        <div className="group plays">
           <button className="btn main" onClick={act(() => game.mix())} disabled={game.scrambling}>Mescola</button>
           <button className="btn" onClick={act(() => game.openPath())} disabled={!idle || game.solved || !!path || game.thinking}>Strada</button>
           <button className="btn" onClick={act(() => game.undo())} disabled={!idle || !game.undoStack.length}>Annulla</button>
           <button className="btn" onClick={act(() => game.redo())} disabled={!idle || !game.redoStack.length}>Ripeti</button>
           <button className="btn" onClick={act(() => game.reset())} disabled={game.solved && !game.playing && !game.moves}>Azzera</button>
           {n === 3 && <button className="btn" onClick={act(() => game.photo())} title="La posizione della foto da cui nasce il progetto">Foto</button>}
-          {n === 3 && <button className="btn" onClick={act(() => game.openPaint())} title="Inserisci i colori di un cubo reale">Colora</button>}
-          {n === 3 && <button className="btn" onClick={act(() => game.openStudy(SEQUENCES[0].text))} title="Sequenze classiche e loro ordine">Studio</button>}
+          <button className="btn" onClick={act(() => game.openPaint())} title="Inserisci i colori di un cubo reale">Colora</button>
+          <button className="btn" onClick={act(() => game.openStudy(SEQUENCES[n][0].text))} title="Sequenze classiche e loro ordine">Studio</button>
         </div>
         <div className="group">
           <div className="seg small" role="group" aria-label="Vista">
@@ -206,6 +213,7 @@ export function App() {
           <button className="btn" onClick={() => setHelp(true)}>Aiuto</button>
         </div>
       </footer>}
+      {camera && <Camera n={n} onClose={() => setCamera(false)} onDone={(c) => { game.setPaint(c); setCamera(false); }} />}
       {help && <Help n={n} onClose={() => setHelp(false)} />}
     </div>
   );

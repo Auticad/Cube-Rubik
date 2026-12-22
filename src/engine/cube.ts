@@ -6,7 +6,7 @@
  * Lo stato e' un vettore di 6*N*N caselle: state[posizione] = adesivo di partenza che ora si trova li'.
  */
 export type Axis = 0 | 1 | 2;
-export interface Move { axis: Axis; layer: number; /** quarti di giro antiorari visti dal lato positivo dell'asse: 1, 2 o 3 */ turns: number }
+export interface Move { axis: Axis; layer: number; /** quarti di giro antiorari visti dal lato positivo dell'asse: 1, 2 o 3 */ turns: number; /** tappa della soluzione a cui appartiene (vedi PHASES) */ phase?: number }
 export type State = Uint8Array;
 export interface Sticker { face: number; axis: Axis; sign: 1 | -1; cell: [number, number, number] }
 

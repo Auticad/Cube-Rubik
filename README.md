@@ -31,31 +31,39 @@ Su Windows basta un doppio clic su `Cube-Rubik.bat`.
 
 ## Strada verso la soluzione
 
-- 3×3: risolutore a due fasi (metodo di Kociemba), eseguito in un worker. Soluzioni corte, non garantite come minime.
-- 4×4 e 5×5: si ripercorrono a ritroso le mosse fatte, semplificate.
+- 3×3: risolutore a due fasi (metodo di Kociemba), di solito entro 21 mosse.
+- 4×4 e 5×5: metodo di riduzione. Prima i centri, poi gli spigoli, infine il cubo si chiude come un 3×3. In media circa 65 mosse sul 4×4 e 112 sul 5×5; le parità vengono evitate in partenza.
+- In alternativa, sui cubi grandi si possono ripercorrere a ritroso le mosse fatte.
+
+I risolutori girano in un worker. Le soluzioni sono corte, non garantite come minime.
+
+![La riduzione sul 5×5](docs/img/strada-5x5.png)
 
 ## Colora: un cubo reale
 
-Si inseriscono i colori di un cubo 3×3 vero, sullo sviluppo o direttamente sul cubo 3D, e l'app lo risolve. Il cubo va tenuto con il centro blu sopra, l'arancione davanti e il bianco a destra (schema di colori occidentale). Pezzi inesistenti, doppi o posizioni impossibili vengono segnalati.
+Si inseriscono i colori di un cubo vero 3×3, 4×4 o 5×5, a mano o con la fotocamera, e l'app lo risolve. I cubi dispari vanno tenuti con il centro blu sopra, l'arancione davanti e il bianco a destra (schema di colori occidentale); il 4×4 in un verso qualunque, purché sempre lo stesso. Pezzi inesistenti, doppi o posizioni impossibili vengono segnalati.
+
+La fotocamera richiede un indirizzo https oppure localhost. Le immagini si elaborano nel dispositivo e non vengono inviate né salvate.
 
 ![Inserimento dei colori](docs/img/colora.png)
 
 ## Studio: le sequenze e il loro ordine
 
-Quindici sequenze classiche del 3×3, più un campo per scriverne una propria. Per ognuna l'app mostra i cicli di pezzi e l'ordine, cioè il loro minimo comune multiplo: `R U` torna al punto di partenza dopo 105 ripetizioni.
+Sequenze classiche per ogni formato, comprese le parità di 4×4 e 5×5, più un campo per scriverne una propria. Per ognuna l'app mostra i cicli di pezzi e l'ordine, cioè il loro minimo comune multiplo: `R U` torna al punto di partenza dopo 105 ripetizioni.
 
-![Studio delle sequenze](docs/img/studio.png)
+![La prima parità del 4×4](docs/img/studio-4x4.png)
 
 ## Struttura
 
 ```
-src/engine/   motore puro: cubo, mosse, geometria del diagramma, risolutore 3×3,
-              controllo dei colori inseriti (paint.ts), sequenze e ordini (sequences.ts)
+src/engine/   motore puro: cubo, mosse, geometria del diagramma, risolutore 3×3 (solver3.ts)
+              e per riduzione (reduce.ts), controllo dei colori (paint.ts), lettura delle
+              immagini (vision.ts), sequenze e ordini (sequences.ts)
 src/game/     regista della partita: stato e angolo unici per le due viste
 src/render/   vista 3D (Three.js) e diagramma (canvas 2D)
-src/ui/       pannelli Colora e Studio, finestra di aiuto
+src/ui/       pannelli Colora, fotocamera e Studio, finestra di aiuto
 tests/        test del motore; foto.json contiene i 54 colori letti dalla foto di partenza
-e2e/          prove nel browser (Python + Playwright)
+e2e/          prove nel browser (Python + Playwright); camera.py usa un video simulato
 public/       manifest, service worker, icone
 docs/         guida HTML
 ```

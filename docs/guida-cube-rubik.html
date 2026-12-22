@@ -32,7 +32,7 @@
 <body>
 <main>
 <h1>Cube-Rubik</h1>
-<p class="sub">Guida del progetto: cubo 3×3, 4×4 e 5×5 con diagramma a cerchi, React + TypeScript + Vite + Three.js, PWA. Versione 1.1 del 21 dicembre 2026: aggiunte le modalità Colora e Studio.</p>
+<p class="sub">Guida del progetto: cubo 3×3, 4×4 e 5×5 con diagramma a cerchi, React + TypeScript + Vite + Three.js, PWA. Versione 1.2 del 22 dicembre 2026: risolutore per 4×4 e 5×5, lettura dei colori con la fotocamera, sequenze e parità dei cubi grandi.</p>
 
 <h2>1. Sintesi</h2>
 <p>L'app mostra il cubo in 3D e, accanto, il diagramma della foto di partenza. Le due viste leggono lo stesso stato e lo stesso angolo: girando uno strato da una parte si muove anche l'altra, fotogramma per fotogramma. La base tecnica è quella di Invasori e del frontend di Svita il Legno, con in più Three.js per la grafica 3D.</p>
@@ -64,7 +64,7 @@
 <table>
 <thead><tr><th>Tema</th><th>Scelta</th><th>Motivo</th></tr></thead>
 <tbody>
-<tr><td>Aiuto</td><td>Risolutore vero sul 3×3, strada a ritroso su 4×4 e 5×5</td><td>Risposta alla prima domanda.</td></tr>
+<tr><td>Aiuto</td><td>Risolutore vero per tutti i formati</td><td>Sul 3×3 dalla versione 1.0; su 4×4 e 5×5 dalla 1.2, con la strada a ritroso come alternativa.</td></tr>
 <tr><td>Diagramma</td><td>Comanda anche il cubo</td><td>Risposta alla seconda domanda.</td></tr>
 <tr><td>Aspetto</td><td>Chiaro, come la foto: fondo avorio, nero e giallo</td><td>Risposta alla terza domanda.</td></tr>
 <tr><td>Tempo</td><td>Senza limiti, in pausa con un tocco, nascondibile</td><td>Richiesta aggiunta alla terza domanda. In secondo piano si ferma da solo.</td></tr>
@@ -82,7 +82,7 @@
 <span class="kw">npm</span> run dev        <span class="cm"># sviluppo, porta 5175</span>
 <span class="kw">npm</span> run build      <span class="cm"># build in dist/</span>
 <span class="kw">npm</span> run preview    <span class="cm"># prova della build, porta 4175</span>
-<span class="kw">npm</span> test           <span class="cm"># 42 test</span></code></pre>
+<span class="kw">npm</span> test           <span class="cm"># 62 test</span></code></pre>
 <p>Le porte sono diverse da quelle di Invasori (5174 e 4174): le due app possono restare aperte insieme.</p>
 <h3>Sull'iPhone</h3>
 <p>Serve la pubblicazione su GitHub Pages (sezione 10). Poi: Safari, Condividi, Aggiungi alla schermata Home. Per il 5×5 conviene la vista Cerchi, che dà al diagramma tutto lo schermo.</p>
@@ -105,38 +105,78 @@
 <h3>3×3: metodo a due fasi</h3>
 <p>Il risolutore segue il metodo di Herbert Kociemba. La prima fase porta il cubo in un sottogruppo in cui bastano le mosse U, D, R2, L2, F2, B2; la seconda lo risolve restando lì dentro. La ricerca continua per circa 1,2 secondi e tiene la soluzione più corta trovata. Gira in un worker, quindi l'interfaccia non si blocca.</p>
 <p>Su 30 mescolate di prova le soluzioni sono state fra 18 e 21 mosse. Il massimo teorico necessario è 20 (dimostrato nel 2010, <a href="https://www.cube20.org/">cube20.org</a>): le soluzioni sono quindi corte, non garantite come minime.</p>
-<h3>4×4 e 5×5: a ritroso</h3>
-<p>L'app conserva la sequenza che porta dal cubo risolto alla posizione attuale, semplificata a ogni mossa, e la percorre al contrario. Funziona sempre, ma dopo una mescolata conta circa 40 mosse sul 4×4 e 60 sul 5×5, e crescono con le mosse che aggiungi tu.</p>
+<h3>4×4 e 5×5: metodo di riduzione</h3>
+<figure><img src="img/strada-5x5.png" alt="La riduzione sul 5x5"><figcaption>5×5: la tappa in corso è scritta accanto al numero di mosse. Un trattino separa le tappe nell'elenco.</figcaption></figure>
+<p>Un cubo grande si riporta a un 3×3 in tre tappe:</p>
+<ol>
+<li><b>Centri.</b> Si raccolgono i colori sulle facce giuste in tre passaggi, ognuno guidato da una tabella che dà la distanza esatta dall'arrivo. La prima tabella conta 735.471 disposizioni, i modi di scegliere 8 posti su 24.</li>
+<li><b>Spigoli.</b> Si uniscono i pezzi dello stesso spigolo con manovre che aprono uno strato interno, lavorano su una faccia e richiudono. I centri tornano sempre a posto.</li>
+<li><b>Finale.</b> Con centri e spigoli uniti il cubo si comporta come un 3×3 e lo chiude il risolutore a due fasi.</li>
+</ol>
+<table>
+<thead><tr><th>Formato</th><th>Mescolate di prova</th><th>Media</th><th>Minimo e massimo</th><th>Tempo tipico su PC</th></tr></thead>
+<tbody>
+<tr><td>4×4, prima soluzione</td><td>250</td><td>69 mosse</td><td>55 - 82</td><td>circa 1 secondo</td></tr>
+<tr><td>4×4, con ricerca prolungata</td><td>10</td><td>65 mosse</td><td>58 - 72</td><td>circa 3 secondi</td></tr>
+<tr><td>5×5, prima soluzione</td><td>120</td><td>114 mosse</td><td>95 - 131</td><td>circa 1 secondo</td></tr>
+<tr><td>5×5, con ricerca prolungata</td><td>10</td><td>111 mosse</td><td>104 - 124</td><td>circa 3 secondi</td></tr>
+</tbody>
+</table>
+<p>L'app usa la ricerca prolungata. Al primo uso aggiunge fino a un secondo per le tabelle; su un telefono i tempi sono più lunghi.</p>
+<h3>Le parità</h3>
+<p>Sui cubi grandi la riduzione può finire in due posizioni che su un 3×3 non esistono: uno spigolo ribaltato da solo oppure, solo sul 4×4, due spigoli scambiati. Di solito si correggono con sequenze lunghe. Qui si evitano: la prima dipende dal numero di quarti di giro degli strati interni, pari o dispari, e si fissa già durante i centri; la seconda si esclude scegliendo un abbinamento degli spigoli compatibile con gli angoli, con la correzione classica di riserva.</p>
+<h3>Riduzione o ritroso</h3>
+<p>Dopo una mescolata il percorso a ritroso è più corto (40 mosse sul 4×4, 60 sul 5×5), ma solo perché l'app conosce la mescolata. La riduzione guarda soltanto i colori: è quella che serve per un cubo reale. Puoi passare dall'una all'altra in qualunque momento.</p>
 <h3>Se sbagli un passo</h3>
 <p>La strada non si perde. A ogni mossa l'app antepone il suo inverso alla strada e semplifica: se la mossa era quella giusta, le due si annullano e la strada si accorcia; se era un'altra, compare come primo passo da correggere.</p>
 <pre><code><span class="va">path</span> = <span class="kw">simplify</span>([<span class="kw">invert</span>(<span class="va">mossa</span>), ...<span class="va">path</span>]);</code></pre>
 
 <h2>7. Colora: risolvere un cubo reale</h2>
 <figure><img src="img/colora.png" alt="Inserimento dei colori con un errore evidenziato"><figcaption>Un errore appena inserito: il conto del verde è sbagliato e lo spigolo sospetto è cerchiato in rosso.</figcaption></figure>
-<h3>Come si usa</h3>
+<h3>Il verso del cubo</h3>
+<ul>
+<li><b>3×3 e 5×5</b>: centro <b>blu sopra</b>, <b>arancione davanti</b>, <b>bianco a destra</b>.</li>
+<li><b>4×4</b>: non ha centri fissi, quindi scegli tu un verso. L'importante è non cambiarlo.</li>
+</ul>
+<h3>A mano</h3>
+<p>Scegli un colore e tocca le caselle dello sviluppo, anche strisciando, oppure quelle del cubo 3D. Su telefono 4×4 e 5×5 si colorano una faccia alla volta, così le caselle restano abbastanza grandi.</p>
+<h3>Con la fotocamera</h3>
+<div class="two">
+<div class="w">
 <ol>
-<li>Premi Colora. Tieni il cubo reale con il centro <b>blu sopra</b>, <b>arancione davanti</b> e <b>bianco a destra</b>, sempre nello stesso verso.</li>
-<li>Scegli un colore e tocca le caselle dello sviluppo, anche strisciando. Puoi toccare pure il cubo 3D, che gira da solo per mostrarti la faccia su cui lavori.</li>
-<li>Quando i 48 adesivi sono coerenti premi Risolvi: si apre la strada, di solito entro 21 mosse. Ripeti sul cubo vero ogni mossa mostrata.</li>
+<li>Premi Fotocamera e consenti l'accesso.</li>
+<li>Inquadra la faccia indicata, nel verso indicato, riempiendo il riquadro. I cerchietti mostrano in diretta i colori riconosciuti.</li>
+<li>Premi «Leggi la faccia» e passa alla successiva. Puoi rileggerne una toccandola nell'elenco.</li>
+<li>Dopo la sesta i colori compaiono nello sviluppo: controllali e correggi a mano se serve.</li>
+<li>Premi Risolvi.</li>
 </ol>
+<p>La lettura definitiva avviene solo alla fine, con tutte le facce insieme. L'app sfrutta due fatti certi: ogni colore compare esattamente N² volte, e quindi la media dei colori del cubo è nota. Il primo impedisce letture sbilanciate, il secondo permette di togliere la dominante della luce, per esempio quella gialla di una lampada.</p>
+</div>
+<figure class="n"><img src="img/fotocamera.png" alt="Lettura di una faccia del 4x4"><figcaption>Lettura del 4×4 (video simulato).</figcaption></figure>
+</div>
+<div class="ok"><span class="label">Riservatezza</span> Le immagini si elaborano nel dispositivo. Non vengono salvate né inviate, e la fotocamera si spegne appena finisci o annulli.</div>
 <h3>I controlli</h3>
 <table>
 <thead><tr><th>Controllo</th><th>Quando</th><th>Che cosa rivela</th></tr></thead>
 <tbody>
-<tr><td>Nove adesivi per colore</td><td>mentre inserisci</td><td>Un colore ripetuto troppe volte.</td></tr>
+<tr><td>N² adesivi per colore</td><td>mentre inserisci</td><td>Un colore ripetuto troppe volte.</td></tr>
 <tr><td>Pezzi esistenti</td><td>mentre inserisci</td><td>Uno spigolo blu e verde, per esempio, non esiste: sono facce opposte. Vale anche per gli angoli con i colori in ordine inverso.</td></tr>
-<tr><td>Pezzi doppi</td><td>mentre inserisci</td><td>Lo stesso pezzo in due posti.</td></tr>
-<tr><td>Rotazione degli angoli, ribaltamento degli spigoli, parità</td><td>a cubo completo</td><td>Una posizione che nessuna mossa può produrre. Se i colori sono giusti, il cubo è stato smontato e rimontato male.</td></tr>
+<tr><td>Pezzi doppi</td><td>mentre inserisci</td><td>Lo stesso pezzo in due posti. Sui cubi grandi rivela anche un pezzo di spigolo ribaltato, che da solo non può esistere.</td></tr>
+<tr><td>Tipi di centro (5×5)</td><td>a cubo completo</td><td>I centri a croce e quelli d'angolo non si mescolano mai: ne servono 4 e 4 per colore.</td></tr>
+<tr><td>Rotazione degli angoli; sui cubi dispari anche spigoli e parità</td><td>a cubo completo</td><td>Una posizione che nessuna mossa può produrre. Se i colori sono giusti, il cubo è stato smontato e rimontato male.</td></tr>
 </tbody>
 </table>
-<p>L'ultimo controllo ha una base precisa: montando i pezzi a caso, solo un cubo su 12 è risolvibile (3 casi per la rotazione degli angoli, 2 per gli spigoli, 2 per la parità).</p>
-<div class="warn"><span class="label">Limiti</span> Vale solo per il 3×3, l'unico con un risolutore vero, e per lo schema di colori occidentale, con bianco opposto al giallo, blu al verde e rosso all'arancione. Sui cubi con uno schema diverso, come quello giapponese, i controlli segnaleranno errori. Risolvi sostituisce la partita 3×3 in corso, come fa Mescola.</div>
+<p>Sul 3×3, montando i pezzi a caso, solo un cubo su 12 è risolvibile. Sul 4×4 uno su 3: conta solo la rotazione degli angoli.</p>
+<div class="warn"><span class="label">Limiti</span> Vale lo schema di colori occidentale, con bianco opposto al giallo, blu al verde e rosso all'arancione. Riflessi forti e rosso e arancione molto simili sono i casi più a rischio per la fotocamera. Risolvi sostituisce la partita in corso in quel formato, come fa Mescola.</div>
 
 <h2>8. Studio: le sequenze e il loro ordine</h2>
-<figure><img src="img/studio.png" alt="Studio della sequenza R U"><figcaption>La sequenza R U a metà strada: 105 ripetizioni per tornare al via.</figcaption></figure>
+<figure><img src="img/studio-4x4.png" alt="La prima parità del 4x4"><figcaption>La prima parità del 4×4, eseguita una volta: uno spigolo ribaltato e tutto il resto a posto.</figcaption></figure>
 <h3>Che cos'è l'ordine</h3>
-<p>Ripetendo una sequenza qualunque, prima o poi il cubo torna com'era. L'ordine è il numero di ripetizioni necessarie. Per calcolarlo si scompone la sequenza in cicli di pezzi: ogni ciclo ha una durata e l'ordine è il minimo comune multiplo delle durate.</p>
-<p>Per <code>R U</code> i cicli sono tre: 5 angoli che tornano a posto, e anche orientati, dopo 15 ripetizioni; 7 spigoli che tornano dopo 7; 1 angolo che ruota sul posto e torna dopo 3. Quindi mcm(15, 7, 3) = 105.</p>
+<p>Ripetendo una sequenza qualunque, prima o poi il cubo torna com'era. L'ordine è il numero di ripetizioni necessarie. Per calcolarlo si scompone la sequenza in cicli di pezzi: ogni ciclo ha un periodo e l'ordine è il minimo comune multiplo dei periodi.</p>
+<p>Per <code>R U</code> sul 3×3 i cicli sono tre: 5 angoli che tornano a posto, e anche orientati, dopo 15 ripetizioni; 7 spigoli che tornano dopo 7; 1 angolo che ruota sul posto e torna dopo 3. Quindi mcm(15, 7, 3) = 105.</p>
+<h3>Sui cubi grandi</h3>
+<p>I quattro centri dello stesso colore di un 4×4 sono indistinguibili: scambiarli non si vede. L'ordine mostrato è quello <b>visivo</b>, cioè quando i colori tornano uguali. Se si distinguesse ogni adesivo potrebbe essere più alto.</p>
+<h3>3×3</h3>
 <table>
 <thead><tr><th>Sequenza</th><th>Mosse</th><th>Ordine</th></tr></thead>
 <tbody>
@@ -158,8 +198,42 @@
 </tbody>
 </table>
 <p>Il limite di 1260 vale girando solo le facce. Con gli strati centrali si spostano anche i centri e l'ordine può essere più alto.</p>
+<h3>4×4</h3>
+<table>
+<thead><tr><th>Sequenza</th><th>Mosse</th><th>Ordine</th></tr></thead>
+<tbody>
+<tr><td>Prima parità</td><td><code>2R2 B2 U2 2L U2 2R' U2 2R U2 F2 2R F2 2L' B2 2R2</code></td><td>2</td></tr>
+<tr><td>Seconda parità</td><td><code>2R2 U2 2R2 U2 2U2 2R2 2U2</code></td><td>2</td></tr>
+<tr><td>Unione degli spigoli</td><td><code>2U' R U R' 2U</code></td><td>4</td></tr>
+<tr><td>Ciclo di tre centri</td><td><code>2R 2D 2R' U 2R 2D' 2R' U'</code></td><td>3</td></tr>
+<tr><td>Ciclo di tre pezzi di spigolo</td><td><code>2R U R U' 2R' U R' U'</code></td><td>3</td></tr>
+<tr><td>Commutatore interno</td><td><code>2R 2U 2R' 2U'</code></td><td>3</td></tr>
+<tr><td>Due strati interni</td><td><code>2R 2U</code></td><td>28</td></tr>
+<tr><td>Strato interno e faccia</td><td><code>2R U</code></td><td>20</td></tr>
+<tr><td>Mossa base</td><td><code>R U R' U'</code></td><td>6</td></tr>
+<tr><td>Due facce</td><td><code>R U</code></td><td>105</td></tr>
+<tr><td>Ordine 1260</td><td><code>R U2 D' B D'</code></td><td>1260</td></tr>
+</tbody>
+</table>
+<h3>5×5</h3>
+<table>
+<thead><tr><th>Sequenza</th><th>Mosse</th><th>Ordine</th></tr></thead>
+<tbody>
+<tr><td>Parità degli spigoli</td><td><code>2R2 B2 U2 2L U2 2R' U2 2R U2 F2 2R F2 2L' B2 2R2</code></td><td>2</td></tr>
+<tr><td>Unione degli spigoli</td><td><code>2U' R U R' 2U</code></td><td>4</td></tr>
+<tr><td>Ciclo di tre centri d'angolo</td><td><code>2R 2D 2R' U 2R 2D' 2R' U'</code></td><td>3</td></tr>
+<tr><td>Ciclo di tre centri a croce</td><td><code>2R E 2R' U 2R E' 2R' U'</code></td><td>3</td></tr>
+<tr><td>Ciclo di tre spigoli laterali</td><td><code>2R U R U' 2R' U R' U'</code></td><td>3</td></tr>
+<tr><td>Commutatore centrale</td><td><code>M E M' E'</code></td><td>3</td></tr>
+<tr><td>Due strati interni</td><td><code>2R 2U</code></td><td>28</td></tr>
+<tr><td>Strato interno e faccia</td><td><code>2R U</code></td><td>140</td></tr>
+<tr><td>Scacchiera</td><td><code>2R2 2L2 2U2 2D2 2F2 2B2</code></td><td>2</td></tr>
+<tr><td>Mossa base</td><td><code>R U R' U'</code></td><td>6</td></tr>
+<tr><td>Due facce</td><td><code>R U</code></td><td>105</td></tr>
+</tbody>
+</table>
 <h3>Come si usa</h3>
-<p>Una volta esegue la sequenza, Fino al ritorno la ripete finché il cubo torna com'era. Quando i giri sarebbero troppi, come per l'ordine 1260, l'app applica intere ripetizioni a ogni fotogramma. Nel campo in alto puoi provare una sequenza tua, fino a 40 mosse. La partita in corso resta in sospeso e la ritrovi uscendo.</p>
+<p>Una volta esegue la sequenza, Fino al ritorno la ripete finché il cubo torna com'era. Quando i giri sarebbero troppi, l'app applica intere ripetizioni a ogni fotogramma. Nel campo in alto puoi provare una sequenza tua, fino a 40 mosse: 2R è il secondo strato da destra, <code>Rw</code> i primi due insieme. La partita in corso resta in sospeso e la ritrovi uscendo.</p>
 
 <h2>9. Struttura del codice</h2>
 <pre><code>cubo-Rubik/
@@ -169,44 +243,48 @@
   src/engine/solver3.ts   <span class="cm"># risolutore 3×3 a due fasi</span>
   src/engine/paint.ts     <span class="cm"># controllo dei colori inseriti a mano</span>
   src/engine/sequences.ts <span class="cm"># sequenze classiche, cicli e ordine</span>
-  src/ui/                 <span class="cm"># pannelli Colora e Studio, aiuto</span>
-  src/solver.worker.ts    <span class="cm"># esegue il risolutore a parte</span>
+  src/ui/                 <span class="cm"># Colora, fotocamera, Studio, aiuto</span>
+  src/engine/reduce.ts    <span class="cm"># risolutore 4×4 e 5×5 per riduzione</span>
+  src/engine/vision.ts    <span class="cm"># dai fotogrammi ai colori</span>
+  src/solver.worker.ts    <span class="cm"># esegue i risolutori a parte</span>
   src/game/game.ts        <span class="cm"># partita: stato e angolo unici per le due viste</span>
   src/render/cube3d.ts    <span class="cm"># vista 3D</span>
   src/render/diagram2d.ts <span class="cm"># vista a cerchi</span>
   src/App.tsx             <span class="cm"># schermata, tastiera, ciclo di disegno</span>
-  tests/                  <span class="cm"># 42 test e i 54 colori letti dalla foto</span>
-  e2e/prove.py            <span class="cm"># prove nel browser</span></code></pre>
+  tests/                  <span class="cm"># 62 test e i 54 colori letti dalla foto</span>
+  e2e/                    <span class="cm"># prove nel browser, fotocamera compresa</span></code></pre>
 <p>Il motore non conosce il browser. Le mosse nascono da rotazioni geometriche, non da tabelle scritte a mano: per questo lo stesso codice vale per 3, 4 e 5. Il diagramma usa una sola funzione, <code>facePoint()</code>, che trasforma un punto qualunque della superficie del cubo in un punto del piano; con quella si disegnano sia le posizioni ferme sia i giri a metà.</p>
 
 <h2>10. PWA e GitHub Pages</h2>
 <p>Il repository è pubblicato. Per aggiornare il sito basta un push: il flusso <code>pages.yml</code> esegue i test e pubblica su <code>https://auticad.github.io/Cube-Rubik/</code>.</p>
 <pre><code><span class="kw">cd</span> C:\dev\cubo-Rubik
 <span class="kw">git</span> add .
-<span class="kw">git</span> commit <span class="fl">-m</span> <span class="st">"Cube-Rubik 1.1: cubo reale e studio delle sequenze"</span>
+<span class="kw">git</span> commit <span class="fl">-m</span> <span class="st">"Cube-Rubik 1.2: risolutore 4x4 e 5x5, fotocamera, parità"</span>
 <span class="kw">git</span> push</code></pre>
-<p>A ogni versione va aumentato il numero di <code>CACHE</code> in <code>public/sw.js</code>: così l'app installata riscarica subito tutti i file. Per la 1.1 è già <code>cube-rubik-v2</code>.</p>
-<p>Testo per la sezione About: «Cubo 3×3, 4×4 e 5×5 in 3D con diagramma a cerchi interattivo e risolutore. React, TypeScript, Three.js, PWA.» Topics: <code>rubiks-cube</code>, <code>threejs</code>, <code>react</code>, <code>typescript</code>, <code>vite</code>, <code>pwa</code>, <code>group-theory</code>, <code>kociemba</code>.</p>
+<p>A ogni versione va aumentato il numero di <code>CACHE</code> in <code>public/sw.js</code>: così l'app installata riscarica subito tutti i file. Per la 1.2 è già <code>cube-rubik-v3</code>.</p>
+<p>Testo per la sezione About: «Cubo 3×3, 4×4 e 5×5 in 3D con diagramma a cerchi interattivo, risolutore per ogni formato e lettura dei colori con la fotocamera. React, TypeScript, Three.js, PWA.» Topics: <code>rubiks-cube</code>, <code>threejs</code>, <code>react</code>, <code>typescript</code>, <code>vite</code>, <code>pwa</code>, <code>group-theory</code>, <code>kociemba</code>.</p>
 <div class="warn"><span class="label">Attenzione</span> Se rimetti <code>dado.png</code> nella cartella, resta fuori dal repository pubblico (è in <code>.gitignore</code>): è una schermata di un video altrui. Le tue app su <code>auticad.github.io</code> condividono la stessa memoria offline: ogni service worker deve cancellare solo le copie con il proprio nome. Invasori e Svita il Legno cancellavano anche quelle altrui; la correzione in <code>sw.js</code> è del 21 dicembre 2026.</div>
 
 <h2>11. Verifiche eseguite</h2>
 <div class="ok">
 <ul>
-<li>42 test superati: ogni mossa è di ordine 4, ogni adesivo sta su due cerchi, stesso ordine su cubo e cerchi, sequenze note (R U ha ordine 105), risolutore su 24 mescolate e sul superflip, posizione della foto.</li>
+<li>62 test superati: ogni mossa è di ordine 4, ogni adesivo sta su due cerchi, stesso ordine su cubo e cerchi, sequenze note (R U ha ordine 105), risolutore su 24 mescolate e sul superflip, posizione della foto.</li>
 <li>In Chrome, su 3×3, 4×4 e 5×5: ogni cerchio trascinato nei due versi con il mouse e con tocco simulato, trascinamenti sul cubo, tastiera, strada completa anche dopo un errore voluto.</li>
-<li>Colora: 200 posizioni ricostruite dai soli colori, 300 scambi casuali di colori giudicati come dal risolutore, inserimento completo della foto con clic veri.</li>
-<li>Studio: l'ordine calcolato dai cicli coincide con quello ottenuto ripetendo davvero, per le 15 sequenze dell'elenco e per 60 casuali.</li>
+<li>Riduzione: 370 mescolate su 370 risolte (250 sul 4×4, 120 sul 5×5), più le posizioni di parità.</li>
+<li>Colora: 180 posizioni ricostruite dai soli colori nei tre formati, centinaia di scambi casuali giudicati correttamente, inserimento completo con clic veri.</li>
+<li>Fotocamera: 720 cubi simulati con quattro luci e quattro serie di tinte, letti senza errori; prova completa nel browser con un video finto, su PC e telefono, dai fotogrammi alla soluzione.</li>
+<li>Studio: l'ordine calcolato dai cicli coincide con quello ottenuto ripetendo davvero, per le 37 sequenze dell'elenco e per molte altre generate a caso.</li>
 <li>Ricarica senza rete: partita ritrovata, risolutore e caratteri disponibili.</li>
 <li>Schermi 1366 × 768, 390 × 760 e 760 × 390, nessun errore in console. Build normale e per Pages completate.</li>
 </ul>
 </div>
-<div class="warn"><span class="label">Non verificato</span> Windows (file .bat), Safari su iPhone reale, suoni all'ascolto, fluidità su una scheda grafica vera (le prove usano grafica emulata), pubblicazione su GitHub Pages.</div>
+<div class="warn"><span class="label">Non verificato</span> Windows (file .bat), Safari su iPhone reale, la fotocamera con un cubo vero, suoni all'ascolto, fluidità su una scheda grafica vera (le prove usano grafica emulata), pubblicazione su GitHub Pages.</div>
 
 <h2>12. Possibili passi successivi</h2>
 <ul>
-<li>Risolutore vero per 4×4 e 5×5 con il metodo di riduzione al 3×3.</li>
-<li>Lettura dei colori con la fotocamera, al posto dell'inserimento a mano.</li>
-<li>Sequenze anche per 4×4 e 5×5, con i casi di parità.</li>
+<li>Taratura della lettura dei colori su fotografie di cubi veri, se qualche tinta viene confusa.</li>
+<li>Spiegazione passo per passo di ogni tappa della riduzione, per imparare il metodo.</li>
+<li>Cubi 6×6 e 7×7: il metodo è lo stesso, ma tabelle e disegno vanno estesi.</li>
 </ul>
 </main>
 </body>
